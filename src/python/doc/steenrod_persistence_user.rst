@@ -55,7 +55,10 @@ using the fast cup-:math:`i` product formulas of :cite:`medina2023cupifast`:
    applied to produce a cochain representing :math:`\mathrm{Sq}^k` of that class.
    This stage is parallelised with TBB when ``GUDHI_USE_TBB`` is enabled.
 4. **Steenrod reduction** — the augmented coboundary-plus-Steenrod matrix is reduced to
-   extract the Steenrod barcode.  This stage is also parallelised with TBB.
+   extract the Steenrod barcode.  Steenrod columns are stored as dense bitsets during this
+   reduction, which keeps each reduction step proportional to the length of the short
+   coboundary column rather than the long Steenrod column.  This stage is also
+   parallelised with TBB.
 
 No prior call to :func:`~gudhi.SimplexTree.compute_persistence` is required.
 

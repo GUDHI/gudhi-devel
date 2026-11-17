@@ -41,6 +41,10 @@ namespace steenrod_persistence {
        formulas of \cite medina2023cupifast, producing a Steenrod matrix.
     4. An augmented column reduction of the Steenrod matrix against the
        previous-dimension \f$R\f$ produces the Sq\f$^k\f$ Steenrod barcode.
+       The Steenrod columns are held as dense bitsets during this reduction
+       (the \f$R\f$ columns stay sparse), so a reduction step costs the
+       length of the short \f$R\f$ column rather than that of the long
+       Steenrod column.
 
   The algorithm follows \cite lupo2022persistencesteenrod. Stages 3 and 4 are
   parallelised with TBB when ``GUDHI_USE_TBB`` is enabled.
