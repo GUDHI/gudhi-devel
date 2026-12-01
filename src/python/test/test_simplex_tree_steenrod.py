@@ -48,6 +48,19 @@ def _simplex_tree_with_integer_filtration(faces, offset=0):
     return st, len(ordered)
 
 
+def _sort_rows(arr):
+    """Sort a barcode array by whole (birth, death) rows, keeping duplicates.
+
+    ``np.sort(arr, axis=0)`` would sort each column independently and lose the
+    pairing between births and deaths, so [(0, 4), (1, 5)] and [(0, 5), (1, 4)]
+    would compare equal.  Works for both 1-D (essential) and 2-D (finite) arrays.
+    """
+    arr = np.asarray(arr)
+    if arr.ndim == 1 or arr.size == 0:
+        return np.sort(arr, axis=0)
+    return arr[np.lexsort(arr.T[::-1])]
+
+
 def _count_finite(finites):
     """Total number of finite bars across all dimensions."""
     return sum(arr.shape[0] for arr in finites)
@@ -141,10 +154,10 @@ def test_k0_returns_ordinary_in_both():
     st_fin,  st_inf  = steenrod
     assert len(ord_fin) == len(st_fin) and len(ord_inf) == len(st_inf)
     for d in range(len(ord_fin)):
-        assert np.array_equal(np.sort(ord_fin[d], axis=0),
-                              np.sort(st_fin[d], axis=0)), f"finite dim {d}"
-        assert np.array_equal(np.sort(ord_inf[d]),
-                              np.sort(st_inf[d])), f"infinite dim {d}"
+        assert np.array_equal(_sort_rows(ord_fin[d]),
+                              _sort_rows(st_fin[d])), f"finite dim {d}"
+        assert np.array_equal(_sort_rows(ord_inf[d]),
+                              _sort_rows(st_inf[d])), f"infinite dim {d}"
 
 
 def test_max_dim_truncates_output_not_input():
@@ -177,13 +190,13 @@ def test_max_dim_truncates_output_not_input():
 
     # Output-truncation invariant: bars at d ≤ max_dim must be unchanged.
     for d in range(len(ord_trunc_fin)):
-        assert np.array_equal(np.sort(ord_trunc_fin[d], axis=0),
-                              np.sort(ord_full_fin[d], axis=0)), (
+        assert np.array_equal(_sort_rows(ord_trunc_fin[d]),
+                              _sort_rows(ord_full_fin[d])), (
             f"dim {d}: max_dim truncation altered finite ordinary bars "
             f"(input-truncation regression?)."
         )
-        assert np.array_equal(np.sort(ord_trunc_inf[d]),
-                              np.sort(ord_full_inf[d])), (
+        assert np.array_equal(_sort_rows(ord_trunc_inf[d]),
+                              _sort_rows(ord_full_inf[d])), (
             f"dim {d}: max_dim truncation altered infinite ordinary bars "
             f"(input-truncation regression?)."
         )
@@ -398,7 +411,7 @@ def _per_dim_equal(a, b):
         y = np.asarray(y)
         if x.shape != y.shape:
             return False
-        if x.size and not np.array_equal(np.sort(x, axis=0), np.sort(y, axis=0)):
+        if x.size and not np.array_equal(_sort_rows(x), _sort_rows(y)):
             return False
     return True
 
