@@ -50,14 +50,14 @@ namespace persistence_fields {
  * type. For example, with the default 32 bits type, the primes 2 to 23 are possible (instead of
  * 2 to 13), and with `std::uint64_t` the primes 2 to 47.
  *
- * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded). Will be used
- * as the field element type.
- *
  * Methods without suffix accept any native integer type (signed or not, up to 64 bits, a different type for each
  * argument) and any value, also negative ones, and reduce their arguments first. They return an @ref Element. The
  * "in place" versions store the result in an @ref Element reference (the value it contains before the call can be any
  * @ref Element, reduced or not). Methods with the suffix `_reduced` only accept @ref Element arguments which are
  * already in \f$ [0, q-1] \f$ (no check) and skip the reduction.
+ *
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded). Will be used
+ * as the field element type.
  */
 template <typename Unsigned_integer_type = std::uint32_t>
 class Multi_field_operators_with_small_characteristics {
@@ -102,6 +102,8 @@ class Multi_field_operators_with_small_characteristics {
   /**
    * @brief Sets the characteristics to all prime numbers in the given interval.
    *
+   * @param minimum Lower bound of the interval of primes. Values below 2 are replaced by 2.
+   * @param maximum Upper bound of the interval of primes (included).
    * @throw std::invalid_argument If the interval is not valid, contains no prime number or if the product of
    * the primes does not fit into the element type. If the exception is thrown, the field is left unchanged.
    */
@@ -167,10 +169,8 @@ class Multi_field_operators_with_small_characteristics {
       }
     }
 
-    primes_.swap(primes);
     productOfAllCharacteristics_ = P;
     reducer_ = Reducer(P);
-    partials_.swap(partials);
     identities_.swap(table);
     identitiesBits_ = bits;
   }
@@ -185,6 +185,8 @@ class Multi_field_operators_with_small_characteristics {
    */
   template <typename Integer_type, class = isIntegers<Integer_type> >
   [[nodiscard]] Element get_value(Integer_type e) const {
+    GUDHI_CHECK(productOfAllCharacteristics_ != nullCharacteristic,
+                std::logic_error("The characteristics of the field are not set."));
     if constexpr (std::is_signed_v<Integer_type>) {
       using U = std::make_unsigned_t<Integer_type>;
       if (e >= 0) return _reduce_unsigned(static_cast<U>(e));
@@ -285,8 +287,7 @@ class Multi_field_operators_with_small_characteristics {
   /** @brief Returns the opposite of `e % characteristic` in the field. */
   template <typename I, class = isIntegers<I> >
   [[nodiscard]] Element get_opposite(I e) const {
-    const Element v = get_value(e);
-    return v == 0 ? v : static_cast<Element>(productOfAllCharacteristics_ - v);
+    return get_opposite_reduced(get_value(e));
   }
 
   /** @brief Replaces @p e by its opposite in the field. */
@@ -295,7 +296,7 @@ class Multi_field_operators_with_small_characteristics {
   /** @brief Returns the partial inverse of @p e with respect to all characteristics, see @ref get_partial_inverse. */
   template <typename I, class = isIntegers<I> >
   [[nodiscard]] Element get_inverse(I e) const {
-    return get_partial_inverse(e, productOfAllCharacteristics_).first;
+    return get_inverse_reduced(get_value(e));
   }
 
   /**
@@ -311,6 +312,12 @@ class Multi_field_operators_with_small_characteristics {
   template <typename I, class = isIntegers<I> >
   [[nodiscard]] std::pair<Element, Characteristic> get_partial_inverse(I e,
                                                                        Characteristic productOfCharacteristics) const {
+    return get_partial_inverse_reduced(get_value(e), productOfCharacteristics);
+  }
+
+  /** @brief Same as @ref get_partial_inverse, but requires `e < characteristic`. */
+  [[nodiscard]] std::pair<Element, Characteristic> get_partial_inverse_reduced(
+      Element e, Characteristic productOfCharacteristics) const {
     GUDHI_CHECK(productOfCharacteristics <= productOfAllCharacteristics_,
                 std::invalid_argument(
                     "The given product is not the product of a subset of the current Multi-field characteristics."));
@@ -318,8 +325,7 @@ class Multi_field_operators_with_small_characteristics {
         productOfCharacteristics == nullCharacteristic ? productOfAllCharacteristics_ : productOfCharacteristics;
     // One extended Euclid gives both g = gcd(e, Q) and, when g == 1, the inverse of e modulo Q.
     // (e modulo the product, then modulo Q, is e modulo Q as Q divides the product.)
-    const Element v = get_value(e);
-    const Element a = Q == productOfAllCharacteristics_ ? v : static_cast<Element>(v % Q);
+    const Element a = Q == productOfAllCharacteristics_ ? e : static_cast<Element>(e % Q);
     Element g;
     Element inv = Gudhi::numbers::extended_euclid<Element>(a, Q, g);
     if (g == Q) return {0, get_multiplicative_identity()};  // a == 0: partial inverse is 0
@@ -359,12 +365,33 @@ class Multi_field_operators_with_small_characteristics {
   [[nodiscard]] Element multiply_reduced(Element e1, Element e2) const {
     return static_cast<Element>(reducer_.mul(e1, e2));
   }
+
+  /** @brief Same as @ref multiply_inplace, but requires `e1, e2 < characteristic`. */
   void multiply_inplace_reduced(Element& e1, Element e2) const { e1 = multiply_reduced(e1, e2); }
+
+  /** @brief Same as @ref multiply_and_add, but requires `e, m, a < characteristic`. */
   [[nodiscard]] Element multiply_and_add_reduced(Element e, Element m, Element a) const {
     return static_cast<Element>(reducer_.mul_add(e, m, a));
   }
+
+  /** @brief Same as @ref multiply_and_add_inplace_front, but requires `e, m, a < characteristic`. */
   void multiply_and_add_inplace_front_reduced(Element& e, Element m, Element a) const {
     e = multiply_and_add_reduced(e, m, a);
+  }
+
+  /** @brief Same as @ref multiply_and_add_inplace_back, but requires `e, m, a < characteristic`. */
+  void multiply_and_add_inplace_back_reduced(Element e, Element m, Element& a) const {
+    a = multiply_and_add_reduced(e, m, a);
+  }
+
+  /** @brief Same as @ref get_opposite, but requires `e < characteristic`. */
+  [[nodiscard]] Element get_opposite_reduced(Element e) const {
+    return e == 0 ? e : static_cast<Element>(productOfAllCharacteristics_ - e);
+  }
+
+  /** @brief Same as @ref get_inverse, but requires `e < characteristic`. */
+  [[nodiscard]] Element get_inverse_reduced(Element e) const {
+    return get_partial_inverse_reduced(e, productOfAllCharacteristics_).first;
   }
 
   // ----------------------------------------------------------------------------------------------------------
@@ -428,22 +455,19 @@ class Multi_field_operators_with_small_characteristics {
     return _identity_of_subproduct(productOfCharacteristics);
   }
 
+  /** @brief Swap operator. */
   friend void swap(Multi_field_operators_with_small_characteristics& f1,
                    Multi_field_operators_with_small_characteristics& f2) noexcept {
-    f1.primes_.swap(f2.primes_);
     std::swap(f1.productOfAllCharacteristics_, f2.productOfAllCharacteristics_);
     std::swap(f1.reducer_, f2.reducer_);
-    f1.partials_.swap(f2.partials_);
     f1.identities_.swap(f2.identities_);
     std::swap(f1.identitiesBits_, f2.identitiesBits_);
   }
 
  private:
-  std::vector<Element> primes_;                          /**< All characteristics. */
   Characteristic productOfAllCharacteristics_;           /**< Product of all characteristics. */
   static constexpr std::size_t kMaxTabulatedCharacteristics = 12;
   Reducer reducer_;                                      /**< Fast reductions modulo the product. */
-  std::vector<Element> partials_;                        /**< Identity of each single characteristic. */
   std::vector<std::pair<Element, Element> > identities_; /**< Hash table: sub-product -> partial identity. */
   unsigned int identitiesBits_ = 0;
 

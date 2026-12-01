@@ -31,14 +31,20 @@ namespace persistence_fields {
  * gudhi/Fields/Multi_field_small_shared.h
  * @ingroup persistence_fields
  *
- * @brief Class representing an element of a multi-field, such that `productOfAllCharacteristics ^ 2` fits into
- * the given @p Unsigned_integer_type template argument. If each instantiation of the class can represent another
- * element, they all share the same characteristics. That is if the characteristics are set for one, they will be
- * set for all the others. The characteristics can be set before instantiating the elements with the static
- * @ref Shared_multi_field_element_with_small_characteristics::initialize method.
+ * @brief Class representing an element of a multi-field, such that `productOfAllCharacteristics` fits into
+ * the given @p Unsigned_integer_type template argument (strictly below 2^63 for 64 bits). If each instantiation of the
+ * class can represent another element, they all share the same characteristics. That is if the characteristics are set
+ * for one, they will be set for all the others. The characteristics can be set before instantiating the elements with
+ * the static @ref Shared_multi_field_element_with_small_characteristics::initialize method.
  *
- * @tparam Unsigned_integer_type A native unsigned integer type: unsigned int, long unsigned int, etc.
- * Will be used as the field element type.
+ * @note The operators of the class are held by a static data member, which is initialized dynamically, in an
+ * unspecified order relative to the other objects with static storage duration. Therefore, the elements and the
+ * `initialize` method must not be used before the beginning of `main`. The characteristics have to be set with
+ * `initialize` before any other use of the elements. In debug mode, forgetting this throws an exception instead of
+ * silently returning wrong values.
+ *
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
+ * `std::uint32_t` or `std::uint64_t`. Will be used as the field element type.
  */
 template <typename Unsigned_integer_type = std::uint32_t,
           class = std::enable_if_t<std::is_unsigned_v<Unsigned_integer_type> > >
@@ -67,7 +73,8 @@ class Shared_multi_field_element_with_small_characteristics {
   /**
    * @brief Initialize the multi-field to the characteristics (primes) contained in the given interval.
    * Should be called first before constructing the field elements.
-   * The characteristics must be small enough such that `productOfAllCharacteristics ^ 2` fits into an unsigned int.
+   * The characteristics must be small enough such that `productOfAllCharacteristics` fits into the element type
+   * (strictly below 2^63 for 64 bits).
    *
    * @param minimum Lowest value in the interval.
    * @param maximum Highest value in the interval.
@@ -291,9 +298,9 @@ class Shared_multi_field_element_with_small_characteristics {
   }
 
   /**
-   * @brief Casts the element into an unsigned int.
+   * @brief Casts the element into its own unsigned integer type (without loss, whatever the size of the type is).
    */
-  operator unsigned int() const { return element_; }
+  operator Unsigned_integer_type() const { return element_; }
 
   /**
    * @brief Returns the opposite of the element in the current product of all field.

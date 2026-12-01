@@ -33,6 +33,11 @@ namespace persistence_fields {
  * @brief Class representing an element of a multi-field.
  * The characteristics will corresponds to all prime numbers in the interval given as template.
  *
+ * @note The operators of the class are held by a static data member, which is initialized dynamically, in an
+ * unspecified order relative to the other objects with static storage duration. Therefore, elements must not be
+ * constructed or used before the beginning of `main` (e.g. as global or static variables). In debug mode, such an
+ * attempt throws an exception instead of silently returning wrong values.
+ *
  * @tparam minimum Interval closed lower bound.
  * @tparam maximum Interval closed upper bound.
  */
@@ -215,7 +220,7 @@ class Multi_field_element {
   friend void swap(Multi_field_element& f1, Multi_field_element& f2) noexcept { std::swap(f1.element_, f2.element_); }
 
   /**
-   * @brief Casts the element into an unsigned int.
+   * @brief Casts the element into an unsigned int. The value is truncated if it does not fit.
    */
   operator unsigned int() const { return element_.get_ui(); }
 

@@ -259,12 +259,9 @@ class Z2_field_element {
   }
 
   /**
-   * @brief Assign operator.
+   * @brief Copy assign operator.
    */
-  Z2_field_element& operator=(Z2_field_element other) {
-    std::swap(element_, other.element_);
-    return *this;
-  }
+  Z2_field_element& operator=(const Z2_field_element& other) = default;
 
   /**
    * @brief Move assign operator.

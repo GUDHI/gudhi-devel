@@ -24,6 +24,7 @@
 #include <utility>
 #include <vector>
 
+#include <gudhi/Debug_utils.h>
 #include <gudhi/arithmetic.h>
 
 // Hint for the (very common) case of already reduced arguments, so that the compiler keeps a predictable branch
@@ -139,12 +140,13 @@ class Zp_field_operators {
    * @brief Returns the value of an integer in the field.
    * That is the positive value of the integer modulo the current characteristic.
    *
-   * @tparam Integer_type Any native integer type, signed or not, of any size.
+   * @tparam Integer_type Any native integer type, signed or not, of at most 64 bits.
    * @param e Integer to return the value from.
    * @return @p e modulo the current characteristic, such that the result is positive.
    */
   template <typename Integer_type, class = std::enable_if_t<std::is_integral_v<Integer_type> > >
   [[nodiscard]] Element get_value(Integer_type e) const {
+    GUDHI_CHECK(characteristic_ != nullCharacteristic, std::logic_error("The characteristic of the field is not set."));
     if constexpr (std::is_signed_v<Integer_type>) {
       using U = std::make_unsigned_t<Integer_type>;
       if (e >= 0) return _reduce_unsigned(static_cast<U>(e));
@@ -245,8 +247,7 @@ class Zp_field_operators {
   /** @brief Returns the opposite of `e % characteristic` in the field. */
   template <typename I, class = isIntegers<I> >
   [[nodiscard]] Element get_opposite(I e) const {
-    const Element v = get_value(e);
-    return v == 0 ? Element(0) : static_cast<Element>(characteristic_ - v);
+    return get_opposite_reduced(get_value(e));
   }
 
   /** @brief Replaces @p e by its opposite in the field. */
@@ -309,6 +310,11 @@ class Zp_field_operators {
   /** @brief Same as @ref multiply_and_add_inplace_back, but requires `e, m, a < characteristic`. */
   void multiply_and_add_inplace_back_reduced(Element e, Element m, Element& a) const {
     a = multiply_and_add_reduced(e, m, a);
+  }
+
+  /** @brief Same as @ref get_opposite, but requires `e < characteristic`. */
+  [[nodiscard]] Element get_opposite_reduced(Element e) const {
+    return e == 0 ? Element(0) : static_cast<Element>(characteristic_ - e);
   }
 
   /** @brief Same as @ref get_inverse, but requires `e < characteristic`. */

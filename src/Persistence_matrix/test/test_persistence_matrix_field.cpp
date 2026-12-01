@@ -8,6 +8,13 @@
  *      - YYYY/MM Author: Description of the modification
  */
 
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
 #define BOOST_TEST_DYN_LINK
 #define BOOST_TEST_MODULE "persistence_matrix"
 #include <boost/test/unit_test.hpp>
@@ -535,3 +542,309 @@ BOOST_AUTO_TEST_CASE(Shared_Multi_Field_properties) {
                     mb2.get_partial_inverse(35).first.get_value());  // == 2033332158
 #endif
 }
+
+namespace {
+
+using ll = long long int;
+using ull = unsigned long long int;
+
+ll ref_mod(ll v, ll p) {
+  const ll r = v % p;
+  return r < 0 ? r + p : r;
+}
+
+template <class T>
+ull to_ull(const T& x) {
+  return static_cast<ull>(x);
+}
+#ifdef PM_GMP_FOUND
+ull to_ull(const mpz_class& x) { return x.get_ui(); }  // unsigned long has 64 bits on LP64 platforms
+#endif
+
+// Ring axioms, opposites and subtraction for the first `nb` elements F(0), F(1), ...
+template <class F>
+void test_element_ring_axioms(int nb) {
+  const F zero(0), one(1);
+  for (int i = 0; i < nb; ++i) {
+    const F a(i);
+    BOOST_CHECK(a + zero == a);
+    BOOST_CHECK(a * one == a);
+    BOOST_CHECK(a * zero == zero);
+    BOOST_CHECK(a + a.get_opposite() == zero);
+    BOOST_CHECK(a.get_opposite().get_opposite() == a);
+    BOOST_CHECK(zero - a == a.get_opposite());
+    for (int j = 0; j < nb; ++j) {
+      const F b(j);
+      BOOST_CHECK(a + b == b + a);
+      BOOST_CHECK(a * b == b * a);
+      BOOST_CHECK(a - b == a + b.get_opposite());
+      F r = a;
+      r += b;
+      BOOST_CHECK(r == a + b);
+      r -= b;
+      BOOST_CHECK(r == a);
+      r *= b;
+      BOOST_CHECK(r == a * b);
+      for (int k = 0; k < nb; ++k) {
+        const F c(k);
+        BOOST_CHECK((a + b) + c == a + (b + c));
+        BOOST_CHECK((a * b) * c == a * (b * c));
+        BOOST_CHECK(a * (b + c) == a * b + a * c);
+      }
+    }
+  }
+}
+
+// Inverses in a field Z_p.
+template <class F>
+void test_element_field_inverses(int p) {
+  const F one(1);
+  for (int i = 0; i < p; ++i) {
+    const F a(i);
+    if (i == 0) {
+      BOOST_CHECK(a.get_inverse() == a);
+    } else {
+      BOOST_CHECK(a * a.get_inverse() == one);
+      BOOST_CHECK(a.get_inverse().get_inverse() == a);
+    }
+    const auto partial = a.get_partial_inverse(F::get_characteristic());
+    BOOST_CHECK(partial.first == a.get_inverse());
+  }
+}
+
+// Assignments from temporaries, moved elements and integers.
+template <class F>
+void test_element_assignments() {
+  F a(1);
+  a = F(2) + F(3);
+  BOOST_CHECK(a == F(2) + F(3));
+  a = F(4);
+  BOOST_CHECK(a == F(4));
+  F b(3);
+  a = std::move(b);
+  BOOST_CHECK(a == F(3));
+  F c(1), d(1);
+  c = d;
+  BOOST_CHECK(c == d);
+  c = c;  // self assignment
+  BOOST_CHECK(c == d);
+  c = F(1) * F(1);
+  BOOST_CHECK(c == F(1));
+  c = d.get_opposite();
+  BOOST_CHECK(c == d.get_opposite());
+}
+
+// Mixed arithmetic with native integers: the elements of Z_p with an integer of any type or value.
+template <class F>
+void test_element_mixed_integer_arithmetic(ll p) {
+  const std::vector<ll> values = {-300, -17, -5, -1, 0, 1, 2, 3, 7, 12, 100, 251};
+  for (ll v : values) {
+    const F fv(static_cast<int>(v));  // constructed from an integer, which can be negative
+    BOOST_CHECK(fv == F(ref_mod(v, p)));
+    BOOST_CHECK(fv == static_cast<int>(v));
+    BOOST_CHECK(static_cast<int>(v) == fv);
+    BOOST_CHECK(F(static_cast<long long>(v)) == fv);
+    BOOST_CHECK(F(static_cast<short>(v)) == fv);
+    if (v >= 0) {
+      BOOST_CHECK(F(static_cast<unsigned long long>(v)) == fv);
+      BOOST_CHECK(F(static_cast<unsigned char>(v)) == F(ref_mod(static_cast<unsigned char>(v), p)));
+    }
+    for (int i = 0; i < 5; ++i) {
+      const F a(i);
+      BOOST_CHECK(a + static_cast<int>(v) == F(ref_mod(i + v, p)));
+      BOOST_CHECK(a - static_cast<int>(v) == F(ref_mod(i - v, p)));
+      BOOST_CHECK(a * static_cast<int>(v) == F(ref_mod(i * v, p)));
+      BOOST_CHECK(a + static_cast<long long>(v) == a + fv);
+      BOOST_CHECK(a * static_cast<short>(v) == a * fv);
+      F r = a;
+      r += static_cast<int>(v);
+      BOOST_CHECK(r == a + fv);
+      r = a;
+      r -= static_cast<long long>(v);
+      BOOST_CHECK(r == a - fv);
+      r = a;
+      r *= static_cast<int>(v);
+      BOOST_CHECK(r == a * fv);
+      F q = a;
+      q = static_cast<int>(v);  // assignment from an integer
+      BOOST_CHECK(q == fv);
+      BOOST_CHECK((a == static_cast<int>(v)) == (a == fv));
+      BOOST_CHECK((a != static_cast<int>(v)) == (a != fv));
+    }
+  }
+  BOOST_CHECK(F(true) == F(1));
+  BOOST_CHECK(F(false) == F(0));
+}
+
+// Elements of the multi-field with `first` and `second` as primes: same results with the small elements and the GMP
+// elements.
+template <class F>
+std::vector<ull> element_values(int nb, ull P) {
+  std::vector<ull> res = {0, 1, 2, P - 1};
+  ull state = 99;
+  while (static_cast<int>(res.size()) < nb) {
+    state = (state * 6364136223846793005ULL) + 1442695040888963407ULL;
+    res.push_back((state >> 11) % P);
+  }
+  return res;
+}
+
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(Field_opposite_and_inverse) {
+  test_element_ring_axioms<Z2_field_element>(2);
+  test_element_field_inverses<Z2_field_element>(2);
+
+  test_element_ring_axioms<Zp_field_element<unsigned int, 2> >(2);
+  test_element_ring_axioms<Zp_field_element<unsigned int, 5> >(5);
+  test_element_ring_axioms<Zp_field_element<unsigned int, 13> >(13);
+  test_element_field_inverses<Zp_field_element<unsigned int, 5> >(5);
+  test_element_field_inverses<Zp_field_element<unsigned int, 13> >(13);
+  test_element_field_inverses<Zp_field_element<unsigned int, 65537> >(65537);  // inverses computed on demand
+  test_element_ring_axioms<Zp_field_element<std::uint8_t, 7> >(7);
+  test_element_field_inverses<Zp_field_element<std::uint8_t, 127> >(127);
+  test_element_ring_axioms<Zp_field_element<std::uint16_t, 251> >(8);
+  test_element_field_inverses<Zp_field_element<std::uint16_t, 251> >(251);
+  test_element_ring_axioms<Zp_field_element<std::uint64_t, 5> >(5);
+  test_element_field_inverses<Zp_field_element<std::uint64_t, 13> >(13);
+  test_element_ring_axioms<Zp_field_element<std::uint64_t, 2305843009213693951ull> >(6);
+
+  for (unsigned int p : {2u, 3u, 5u, 13u, 251u}) {
+    Shared_Zp_field_element<std::uint64_t>::initialize(p);
+    test_element_ring_axioms<Shared_Zp_field_element<std::uint64_t> >(static_cast<int>(p > 13 ? 8 : p));
+    test_element_field_inverses<Shared_Zp_field_element<std::uint64_t> >(static_cast<int>(p));
+  }
+
+  // multi-fields: the product of the characteristics is not a prime, only the elements co-prime with it have an inverse
+  test_element_ring_axioms<Multi_field_element_with_small_characteristics<2, 7> >(9);
+  test_element_ring_axioms<Multi_field_element_with_small_characteristics<2, 7, std::uint8_t> >(9);
+  test_element_ring_axioms<Multi_field_element_with_small_characteristics<2, 13, std::uint16_t> >(7);
+  test_element_ring_axioms<Multi_field_element_with_small_characteristics<2, 47, std::uint64_t> >(7);
+  Shared_multi_field_element_with_small_characteristics<std::uint64_t>::initialize(2, 11);
+  test_element_ring_axioms<Shared_multi_field_element_with_small_characteristics<std::uint64_t> >(9);
+#ifdef PM_GMP_FOUND
+  test_element_ring_axioms<Multi_field_element<2, 7> >(9);
+  Shared_multi_field_element::initialize(2, 11);
+  test_element_ring_axioms<Shared_multi_field_element>(9);
+#endif
+}
+
+BOOST_AUTO_TEST_CASE(Field_assignments_from_temporaries) {
+  test_element_assignments<Z2_field_element>();
+  test_element_assignments<Zp_field_element<unsigned int, 7> >();
+  test_element_assignments<Zp_field_element<std::uint8_t, 7> >();
+  test_element_assignments<Zp_field_element<std::uint64_t, 7> >();
+  Shared_Zp_field_element<>::initialize(7);
+  test_element_assignments<Shared_Zp_field_element<> >();
+  test_element_assignments<Multi_field_element_with_small_characteristics<2, 7> >();
+  test_element_assignments<Multi_field_element_with_small_characteristics<2, 47, std::uint64_t> >();
+  Shared_multi_field_element_with_small_characteristics<>::initialize(2, 7);
+  test_element_assignments<Shared_multi_field_element_with_small_characteristics<> >();
+#ifdef PM_GMP_FOUND
+  test_element_assignments<Multi_field_element<2, 7> >();
+  Shared_multi_field_element::initialize(2, 7);
+  test_element_assignments<Shared_multi_field_element>();
+#endif
+}
+
+BOOST_AUTO_TEST_CASE(Field_mixed_integer_arithmetic) {
+  test_element_mixed_integer_arithmetic<Z2_field_element>(2);
+  test_element_mixed_integer_arithmetic<Zp_field_element<unsigned int, 5> >(5);
+  test_element_mixed_integer_arithmetic<Zp_field_element<unsigned int, 251> >(251);
+  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint8_t, 127> >(127);
+  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint16_t, 251> >(251);
+  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint64_t, 2305843009213693951ull> >(
+      2305843009213693951ll);
+  Shared_Zp_field_element<std::uint64_t>::initialize(13);
+  test_element_mixed_integer_arithmetic<Shared_Zp_field_element<std::uint64_t> >(13);
+  test_element_mixed_integer_arithmetic<Multi_field_element_with_small_characteristics<2, 7> >(210);
+  test_element_mixed_integer_arithmetic<Multi_field_element_with_small_characteristics<2, 47, std::uint64_t> >(
+      614889782588491410ll);
+  Shared_multi_field_element_with_small_characteristics<std::uint64_t>::initialize(2, 11);
+  test_element_mixed_integer_arithmetic<Shared_multi_field_element_with_small_characteristics<std::uint64_t> >(2310);
+}
+
+BOOST_AUTO_TEST_CASE(Field_element_types) {
+  // the conversion to an integer returns the value without any loss, whatever the size of the type is
+  using Z61 = Zp_field_element<std::uint64_t, 2305843009213693951ull>;  // 2^61 - 1
+  static_assert(std::is_convertible_v<Z61, std::uint64_t>);
+  const Z61 big(2305843009213693950ull);
+  const std::uint64_t value = big;
+  BOOST_CHECK_EQUAL(value, 2305843009213693950ull);
+  BOOST_CHECK_EQUAL(big.get_value(), 2305843009213693950ull);
+  BOOST_CHECK(big * big == Z61(1));  // (-1)^2
+  BOOST_CHECK(big + Z61(1) == Z61(0));
+  BOOST_CHECK(Z61(2).get_inverse() == Z61(1152921504606846976ull));  // 2^60
+  BOOST_CHECK(Z61(-1) == big);
+  BOOST_CHECK(Z61::get_characteristic() == 2305843009213693951ull);
+
+  using Z63 = Zp_field_element<std::uint64_t, 9223372036854775783ull>;  // largest prime below 2^63
+  BOOST_CHECK(Z63(-1) * Z63(-1) == Z63(1));
+  BOOST_CHECK(Z63(2).get_inverse() * Z63(2) == Z63(1));
+  BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(Z63(-1)), 9223372036854775782ull);
+  BOOST_CHECK(Z63(std::numeric_limits<std::uint64_t>::max()) ==
+              Z63(std::numeric_limits<std::uint64_t>::max() % 9223372036854775783ull));
+
+  using Z31 = Zp_field_element<std::uint32_t, 2147483647u>;
+  BOOST_CHECK_EQUAL(static_cast<std::uint32_t>(Z31(-1)), 2147483646u);
+  BOOST_CHECK(Z31(2).get_inverse() == Z31(1073741824u));
+
+  using Z127 = Zp_field_element<std::uint8_t, 127>;
+  const std::uint8_t small_value = Z127(-1);
+  BOOST_CHECK_EQUAL(static_cast<int>(small_value), 126);
+  BOOST_CHECK(Z127(200) == Z127(73));
+  BOOST_CHECK(Z127(126) * Z127(126) == Z127(1));
+  using Z251 = Zp_field_element<std::uint16_t, 251>;
+  BOOST_CHECK_EQUAL(static_cast<int>(static_cast<std::uint16_t>(Z251(250) + Z251(250))), 249);
+
+  // 64 bits multi-fields give the same results than the GMP ones
+  using Small47 = Multi_field_element_with_small_characteristics<2, 47, std::uint64_t>;
+  BOOST_CHECK_EQUAL(Small47::get_characteristic(), 614889782588491410ull);
+  using Small53 = Multi_field_element_with_small_characteristics<5, 53, std::uint64_t>;  // identities on demand
+  BOOST_CHECK_EQUAL(Small53::get_characteristic(), 5431526412865007455ull);
+  const auto values47 = element_values<Small47>(10, 614889782588491410ull);
+  const auto values53 = element_values<Small53>(10, 5431526412865007455ull);
+#ifdef PM_GMP_FOUND
+  using Big47 = Multi_field_element<2, 47>;
+  using Big53 = Multi_field_element<5, 53>;
+  BOOST_CHECK_EQUAL(Big47::get_characteristic().get_ui(), Small47::get_characteristic());
+  for (ull a : values47) {
+    const Small47 sa(a);
+    const Big47 ba(static_cast<unsigned long>(a));
+    BOOST_CHECK_EQUAL(to_ull(sa.get_opposite().get_value()), to_ull(ba.get_opposite().get_value()));
+    BOOST_CHECK_EQUAL(to_ull(sa.get_inverse().get_value()), to_ull(ba.get_inverse().get_value()));
+    for (ull b : values47) {
+      const Small47 sb(b);
+      const Big47 bb(static_cast<unsigned long>(b));
+      BOOST_CHECK_EQUAL(to_ull((sa + sb).get_value()), to_ull((ba + bb).get_value()));
+      BOOST_CHECK_EQUAL(to_ull((sa * sb).get_value()), to_ull((ba * bb).get_value()));
+      BOOST_CHECK_EQUAL(to_ull((sa - sb).get_value()), to_ull((ba - bb).get_value()));
+    }
+  }
+  for (ull a : values53) {
+    const Small53 sa(a);
+    const Big53 ba(static_cast<unsigned long>(a));
+    const auto ps = sa.get_partial_inverse(Small53::get_characteristic());
+    const auto pb = ba.get_partial_inverse(Big53::get_characteristic());
+    BOOST_CHECK_EQUAL(to_ull(ps.first.get_value()), to_ull(pb.first.get_value()));
+    BOOST_CHECK_EQUAL(to_ull(ps.second), to_ull(pb.second));
+  }
+#endif
+  for (ull a : values47) {
+    const Small47 sa(a);
+    BOOST_CHECK(sa + sa.get_opposite() == Small47(0));
+    BOOST_CHECK((sa * Small47(1)) == sa);
+  }
+}
+
+#ifdef GUDHI_DEBUG
+// In debug mode, using a shared field which was not initialized is detected instead of silently giving wrong values.
+// (The classes below are not used by any other test, so that nothing initialized them before. The GMP shared class
+// cannot be tested that way, since other tests initialize it.)
+BOOST_AUTO_TEST_CASE(Shared_Field_not_initialized) {
+  BOOST_CHECK_THROW((void)Shared_Zp_field_element<std::uint8_t>(3), std::logic_error);
+  BOOST_CHECK_THROW((void)Shared_multi_field_element_with_small_characteristics<std::uint8_t>(3), std::logic_error);
+  Shared_Zp_field_element<std::uint8_t>::initialize(5);  // initializing fixes it
+  BOOST_CHECK(Shared_Zp_field_element<std::uint8_t>(7) == Shared_Zp_field_element<std::uint8_t>(2));
+}
+#endif

@@ -195,7 +195,7 @@ class Z2_field_operators {
   /** @brief Same as @ref subtract, but arguments are already of type @ref Element and reduced. */
   static constexpr Element subtract_reduced(Element e1, Element e2) noexcept { return e1 != e2; }
 
-  /** @brief Same as @ref subtract_inplace, but arguments are already of type @ref Element and reduced. */
+  /** @brief Same as @ref subtract_inplace_front, but arguments are already of type @ref Element and reduced. */
   static constexpr void subtract_inplace_front_reduced(Element& e1, Element e2) noexcept { e1 = e1 != e2; }
 
   /** @brief Same as @ref multiply, but arguments are already of type @ref Element and reduced. */
@@ -212,9 +212,21 @@ class Z2_field_operators {
     e = (e && m) != a;
   }
 
-  /** @brief Same as @ref multiply_and_add_inplace_front, but arguments are already of type @ref Element and reduced. */
+  /** @brief Same as @ref multiply_and_add_inplace_back, but arguments are already of type @ref Element and reduced. */
   static constexpr void multiply_and_add_inplace_back_reduced(Element e, Element m, Element& a) noexcept {
     a = (e && m) != a;
+  }
+
+  /** @brief Same as @ref get_opposite, but the argument is already of type @ref Element. The opposite of `e` is `e`. */
+  static constexpr Element get_opposite_reduced(Element e) noexcept { return e; }
+
+  /** @brief Same as @ref get_inverse, but the argument is already of type @ref Element. The inverse of `e` is `e`. */
+  static constexpr Element get_inverse_reduced(Element e) noexcept { return e; }
+
+  /** @brief Same as @ref get_partial_inverse, but the argument is already of type @ref Element. */
+  static constexpr std::pair<Element, Characteristic> get_partial_inverse_reduced(
+      Element e, Characteristic productOfCharacteristics) noexcept {
+    return {e, productOfCharacteristics};
   }
 };
 

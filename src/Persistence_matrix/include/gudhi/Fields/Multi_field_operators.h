@@ -36,7 +36,11 @@ namespace persistence_fields {
  *
  * @brief Class defining operators for the multi-field \f$ \mathbb{Z}_{q} \f$ with
  * \f$ q = p_1 \cdots p_k \f$ for all prime numbers \f$ p_i \f$ in a given interval, with arbitrary large \f$ q \f$
- * (using GMP). If \f$ q \f$ fits into 32 bits, @ref Multi_field_operators_with_small_characteristics is much faster.
+ * (using GMP). If \f$ q \f$ fits into a native unsigned integer type (below \f$ 2^{63} \f$ for 64 bits),
+ * @ref Multi_field_operators_with_small_characteristics is much faster: roughly 10 times for the arithmetic operations.
+ *
+ * Native integers are accepted as arguments through the implicit conversion to `mpz_class` (there is no support for
+ * `long long` in gmpxx), so contrary to the other field operators, the argument types are not generic.
  *
  * Elements are always stored reduced, that is in \f$ [0, q-1] \f$. Methods without suffix accept any integer, also
  * negative ones. Methods with the suffix `_reduced` require all their arguments to be in \f$ [0, q-1] \f$ (not
@@ -89,7 +93,6 @@ class Multi_field_operators {
     mpz_class product = 1;
     for (const unsigned int p : primes) product *= p;
 
-    primes_.swap(primes);
     productOfAllCharacteristics_ = product;
     doubleProduct_ = 2 * product;
   }
@@ -107,6 +110,8 @@ class Multi_field_operators {
    * @brief Replaces @p e by `e % characteristic`, such that the result is positive.
    */
   void get_value_inplace(Element& e) const {
+    GUDHI_CHECK(mpz_sgn(_z(productOfAllCharacteristics_)) != 0,
+                std::logic_error("The characteristics of the field are not set."));
     if (mpz_sgn(_z(e)) < 0) {
       mpz_add(_z(e), _z(e), _z(productOfAllCharacteristics_));
       if (mpz_sgn(_z(e)) >= 0) return;
@@ -341,6 +346,35 @@ class Multi_field_operators {
     mpz_tdiv_r(_z(e), _z(e), _z(productOfAllCharacteristics_));
   }
 
+  /** @brief Same as @ref multiply_and_add_inplace_back, but requires `e, m, a < characteristic`. */
+  void multiply_and_add_inplace_back_reduced(const Element& e, const Element& m, Element& a) const {
+    mpz_addmul(_z(a), _z(e), _z(m));
+    mpz_tdiv_r(_z(a), _z(a), _z(productOfAllCharacteristics_));
+  }
+
+  /** @brief Same as @ref get_opposite, but requires `e < characteristic`. */
+  [[nodiscard]] Element get_opposite_reduced(const Element& e) const {
+    if (mpz_sgn(_z(e)) == 0) return {0};
+    Element r;
+    mpz_sub(_z(r), _z(productOfAllCharacteristics_), _z(e));
+    return r;
+  }
+
+  /**
+   * @brief Same as @ref get_inverse, but requires `e < characteristic`. Provided for interface uniformity with the
+   * other field operators: the code is the same as for @ref get_inverse, which does not reduce its argument first.
+   */
+  [[nodiscard]] Element get_inverse_reduced(const Element& e) const { return get_inverse(e); }
+
+  /**
+   * @brief Same as @ref get_partial_inverse, but requires `e < characteristic`. Provided for interface uniformity
+   * with the other field operators: the code is the same as for @ref get_partial_inverse.
+   */
+  [[nodiscard]] std::pair<Element, Characteristic> get_partial_inverse_reduced(
+      const Element& e, const Characteristic& productOfCharacteristics) const {
+    return get_partial_inverse(e, productOfCharacteristics);
+  }
+
   // ----------------------------------------------------------------------------------------------------------
 
   /** @brief Returns a const reference to the additive identity of the field, that is 0. */
@@ -373,14 +407,13 @@ class Multi_field_operators {
     return x;
   }
 
+  /** @brief Swap operator. */
   friend void swap(Multi_field_operators& f1, Multi_field_operators& f2) noexcept {
-    f1.primes_.swap(f2.primes_);
     std::swap(f1.productOfAllCharacteristics_, f2.productOfAllCharacteristics_);
     std::swap(f1.doubleProduct_, f2.doubleProduct_);
   }
 
  private:
-  std::vector<unsigned int> primes_;           /**< All characteristics. */
   Characteristic productOfAllCharacteristics_; /**< Product of all characteristics. */
   Characteristic doubleProduct_;               /**< Twice the product of all characteristics. */
   inline static const Element multiplicativeID_ = 1;

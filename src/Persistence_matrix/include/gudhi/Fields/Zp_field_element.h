@@ -31,9 +31,15 @@ namespace persistence_fields {
  *
  * @brief Class representing an element of the \f$ \mathbb{F}_p \f$ field for any prime number \f$ p \f$.
  *
- * @tparam characteristic Value of the characteristic of the field. Has to be a positive prime number.
- * @tparam Unsigned_integer_type A native unsigned integer type: unsigned int, long unsigned int, etc.
- * Will be used as the field element type.
+ * @note The operators of the class are held by a static data member, which is initialized dynamically, in an
+ * unspecified order relative to the other objects with static storage duration. Therefore, elements must not be
+ * constructed or used before the beginning of `main` (e.g. as global or static variables). In debug mode, such an
+ * attempt throws an exception instead of silently returning wrong values.
+ *
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
+ * `std::uint8_t`, `std::uint32_t` or `std::uint64_t`. Will be used as the field element type.
+ * @tparam characteristic Value of the characteristic of the field. Has to be a positive prime number and it has
+ * to be strictly smaller than \f$ 2^{b-1} \f$ where \f$ b \f$ is the number of bits of `Unsigned_integer_type`.
  */
 template <typename Unsigned_integer_type, Unsigned_integer_type characteristic,
           class = std::enable_if_t<std::is_unsigned_v<Unsigned_integer_type> > >
@@ -270,12 +276,9 @@ class Zp_field_element {
   }
 
   /**
-   * @brief Assign operator.
+   * @brief Copy assign operator.
    */
-  Zp_field_element& operator=(Zp_field_element other) {
-    std::swap(element_, other.element_);
-    return *this;
-  }
+  Zp_field_element& operator=(const Zp_field_element& other) = default;
 
   /**
    * @brief Move assign operator.
@@ -304,9 +307,9 @@ class Zp_field_element {
   friend void swap(Zp_field_element& f1, Zp_field_element& f2) noexcept { std::swap(f1.element_, f2.element_); }
 
   /**
-   * @brief Casts the element into an unsigned int.
+   * @brief Casts the element into its own unsigned integer type (without loss, whatever the size of the type is).
    */
-  operator unsigned int() const { return element_; }
+  operator Unsigned_integer_type() const { return element_; }
 
   /**
    * @brief Returns the opposite of the element.

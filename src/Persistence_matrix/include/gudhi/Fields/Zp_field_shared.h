@@ -33,8 +33,15 @@ namespace persistence_fields {
  * That is if the characteristics are set for one, they will be set for all the others. The characteristics can
  * be set before instantiating the elements with the static @ref Shared_Zp_field_element::initialize method.
  *
- * @tparam Unsigned_integer_type A native unsigned integer type: unsigned int, long unsigned int, etc.
- * Will be used as the field element type.
+ * @note The operators of the class are held by a static data member, which is initialized dynamically, in an
+ * unspecified order relative to the other objects with static storage duration. Therefore, the elements and the
+ * `initialize` method must not be used before the beginning of `main`. The characteristics have to be set with
+ * `initialize` before any other use of the elements. In debug mode, forgetting this throws an exception instead of
+ * silently returning wrong values.
+ *
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
+ * `std::uint8_t`, `std::uint32_t` or `std::uint64_t`. Will be used as the field element type. The characteristic has
+ * to be strictly smaller than \f$ 2^{b-1} \f$ where \f$ b \f$ is the number of bits of the type.
  */
 template <typename Unsigned_integer_type = unsigned int,
           class = std::enable_if_t<std::is_unsigned_v<Unsigned_integer_type> > >
@@ -277,12 +284,9 @@ class Shared_Zp_field_element {
   }
 
   /**
-   * @brief Assign operator.
+   * @brief Copy assign operator.
    */
-  Shared_Zp_field_element& operator=(Shared_Zp_field_element other) {
-    std::swap(element_, other.element_);
-    return *this;
-  }
+  Shared_Zp_field_element& operator=(const Shared_Zp_field_element& other) = default;
 
   /**
    * @brief Move assign operator.
@@ -313,9 +317,9 @@ class Shared_Zp_field_element {
   }
 
   /**
-   * @brief Casts the element into an unsigned int.
+   * @brief Casts the element into its own unsigned integer type (without loss, whatever the size of the type is).
    */
-  operator unsigned int() const { return element_; }
+  operator Unsigned_integer_type() const { return element_; }
 
   /**
    * @brief Returns the opposite of the element.

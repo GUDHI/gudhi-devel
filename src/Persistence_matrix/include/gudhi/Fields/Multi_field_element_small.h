@@ -32,13 +32,18 @@ namespace persistence_fields {
  * @ingroup persistence_fields
  *
  * @brief Class representing an element of a multi-field, such that the product of all characteristics fits into
- * the given @p Unsigned_integer_type template argument. The characteristics will corresponds to all prime numbers
- * in the interval given as other template arguments.
+ * the given @p Unsigned_integer_type template argument (strictly below \f$ 2^{63} \f$ for 64 bits). The
+ * characteristics will corresponds to all prime numbers in the interval given as other template arguments.
+ *
+ * @note The operators of the class are held by a static data member, which is initialized dynamically, in an
+ * unspecified order relative to the other objects with static storage duration. Therefore, elements must not be
+ * constructed or used before the beginning of `main` (e.g. as global or static variables). In debug mode, such an
+ * attempt throws an exception instead of silently returning wrong values.
  *
  * @tparam minimum Interval closed lower bound.
  * @tparam maximum Interval closed upper bound.
- * @tparam Unsigned_integer_type A native unsigned integer type: unsigned int, long unsigned int, etc.
- * Will be used as the field element type.
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
+ * `std::uint32_t` or `std::uint64_t`. Will be used as the field element type.
  */
 template <unsigned int minimum, unsigned int maximum, typename Unsigned_integer_type = unsigned int,
           class = std::enable_if_t<std::is_unsigned_v<Unsigned_integer_type> > >
@@ -287,9 +292,9 @@ class Multi_field_element_with_small_characteristics {
   }
 
   /**
-   * @brief Casts the element into an unsigned int.
+   * @brief Casts the element into its own unsigned integer type (without loss, whatever the size of the type is).
    */
-  operator unsigned int() const { return element_; }
+  operator Unsigned_integer_type() const { return element_; }
 
   /**
    * @brief Returns the opposite of the element in the current product of all field.
