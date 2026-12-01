@@ -164,7 +164,8 @@ class Compressed_annotation_matrix {
 
   Compressed_annotation_matrix(const Compressed_annotation_matrix& matrixToCopy) = delete;
 
-  Compressed_annotation_matrix(Compressed_annotation_matrix&& other) noexcept = default;
+  // Simple_object_pool is not moveable, to add a move constructor/assign we would need to hold it as a pointer instead
+  Compressed_annotation_matrix(Compressed_annotation_matrix&& other) noexcept = delete;
 
   ~Compressed_annotation_matrix() {
     // Clean the transversal lists
@@ -254,22 +255,8 @@ class Compressed_annotation_matrix {
 
   Compressed_annotation_matrix& operator=(Compressed_annotation_matrix other) = delete;
 
-  Compressed_annotation_matrix& operator=(Compressed_annotation_matrix&& other) noexcept {
-    if (&ds_repr_ == &(other.ds_repr_)) return *this;
-
-    for (auto& row : transverse_idx_) {
-      // Destruct all potential entries
-      row.second.clear_and_dispose([&](Entry* p) { p->~Entry(); });
-    }
-
-    coeff_field_ = std::move(other.coeff_field_);
-    ds_repr_ = std::move(other.ds_repr_);
-    transverse_idx_ = std::move(other.transverse_idx_);
-    cam_ = std::move(other.cam_);
-    cell_sets_ = std::move(other.cell_sets_);
-    column_pool_ = std::move(other.column_pool_);
-    entry_pool_ = std::move(other.entry_pool_);
-  }
+  // Simple_object_pool is not moveable, to add a move constructor/assign we would need to hold it as a pointer instead
+  Compressed_annotation_matrix& operator=(Compressed_annotation_matrix&& other) noexcept = delete;
 
   void print();  // for debug
 
