@@ -13,7 +13,8 @@ Below is a list of changes:
        the ordinary persistence barcode together with the Sq^k Steenrod barcode
        over GF(2), following the algorithm of Lupo, Medina-Mardones and Tauzin
        (J. Appl. Comput. Topol., 2022) and the cup-i formulas of Medina-Mardones
-       (Comput. Geom., 2023). Stages 3 and 4 are parallelised with OpenMP.
+       (Comput. Geom., 2023). The Steenrod stages are parallelised with TBB when
+       it is available.
 
 - [Module](link)
      - **...**

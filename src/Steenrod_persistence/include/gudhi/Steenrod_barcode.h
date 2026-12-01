@@ -69,17 +69,24 @@ struct Barcodes_result {
  *                               the global TBB scheduler default.  Honoured
  *                               via ``tbb::task_arena`` only when the build
  *                               has ``GUDHI_USE_TBB`` defined.
- * @param[in] maxdim             Highest cohomological degree at which to
- *                               compute the Steenrod barcode. Dimensions
- *                               above ``maxdim`` are dropped from ``fbd``
- *                               before the pipeline runs. ``-1`` keeps the
- *                               full filtration. Note that
- *                               ``ordinary[maxdim]`` is incomplete when
- *                               ``maxdim`` is used: some classes that should
- *                               die at ``maxdim`` remain essential because
- *                               their coboundary simplices were dropped.
- *                               The Steenrod barcode through ``maxdim`` is
- *                               correct.
+ * @param[in] maxdim             Highest dimension processed by the
+ *                               reduction.  Simplices of dimension above
+ *                               ``maxdim`` are never read (``fbd`` is not
+ *                               copied or modified) and the returned
+ *                               barcodes have ``maxdim + 1`` entries.
+ *                               ``-1`` (default), or any value past the top
+ *                               dimension, processes the whole filtration.
+ *                               When ``maxdim`` is below the top dimension,
+ *                               the bars at degrees ``0..maxdim - 1`` are
+ *                               identical to those of a full computation,
+ *                               but degree ``maxdim`` itself is not
+ *                               reliable: the simplices that would kill
+ *                               its classes were not processed, so
+ *                               essential bars are over-reported there.
+ *                               To get exact bars through degree ``M``,
+ *                               pass ``maxdim = M + 1`` and discard the
+ *                               last entry of each barcode; this is what
+ *                               the Python binding does for ``max_dim``.
  * @return ``Barcodes_result`` with the ordinary and Steenrod barcodes.
  */
 inline Barcodes_result barcodes(int k,

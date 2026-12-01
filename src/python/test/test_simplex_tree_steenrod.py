@@ -286,8 +286,8 @@ def test_cone_cp2_relative_convention():
 
     Lupo, Medina-Mardones, Tauzin (2022) §2.4: a relative-cohomology bar
     [p, q] with 0 <= p <= q <= n-1 is the half-open interval
-    [a_p, a_{q+1}); slot 0 holds a_p (the death value), slot 1 holds
-    a_{q+1} (the birth value), with death < birth.
+    [a_p, a_{q+1}); slot 0 holds a_p (the birth value), slot 1 holds
+    a_{q+1} (the death value), with birth < death.
     """
     _, steenrod = _cone_cp2_simplex_tree().compute_steenrod_barcodes(k=2, absolute=False)
     st_fin, st_inf = steenrod
@@ -297,10 +297,10 @@ def test_cone_cp2_relative_convention():
         f"Expected one finite Sq^2 bar at relative dim 5, got shape {sq2_fin_d5.shape}"
     assert sq2_inf_d5.shape == (0,), \
         f"Expected no essential Sq^2 bar at relative dim 5, got shape {sq2_inf_d5.shape}"
-    death, birth = sq2_fin_d5[0]
-    assert death == 254.0   # lower endpoint a_p
-    assert birth == 329.0   # upper endpoint a_{q+1}
-    assert death < birth
+    birth, death = sq2_fin_d5[0]
+    assert birth == 254.0   # lower endpoint a_p
+    assert death == 329.0   # upper endpoint a_{q+1}
+    assert birth < death
 
 
 def test_absolute_default_is_false():
@@ -329,18 +329,18 @@ def test_cone_cp2_sq2_one_finite_bar_in_dim4():
     The Sq^2 map H^2(CP^2; F_2) -> H^4(CP^2; F_2) is an isomorphism,
     producing one finite persistence bar.  In absolute convention this
     sits at dimension 4; the dim shift from relative dimension 5 is
-    purely structural — values are unchanged (death=254 from the last
-    CP^2 4-simplex, birth=329 from the cone 3-simplex that kills the
+    purely structural — values are unchanged (birth=254 from the last
+    CP^2 4-simplex, death=329 from the cone 3-simplex that kills the
     Sq^2 class).
     """
     _, steenrod = _cone_cp2_simplex_tree().compute_steenrod_barcodes(k=2, absolute=True)
     st_fin, st_inf = steenrod
     assert st_fin[4].shape == (1, 2)
     assert st_inf[4].shape == (0,)
-    death, birth = st_fin[4][0]
-    assert death == 254.0
-    assert birth == 329.0
-    assert birth - death == 75.0
+    birth, death = st_fin[4][0]
+    assert birth == 254.0
+    assert death == 329.0
+    assert death - birth == 75.0
 
 
 def test_cone_cp2_sq2_bar_born_in_cp2_killed_in_cone():
@@ -348,9 +348,9 @@ def test_cone_cp2_sq2_bar_born_in_cp2_killed_in_cone():
     part of the filtration."""
     _, steenrod = _cone_cp2_simplex_tree().compute_steenrod_barcodes(k=2, absolute=True)
     st_fin, _ = steenrod
-    death, birth = st_fin[4][0]
-    assert death < N_CP2    # born in CP^2 (the smaller filtration value)
-    assert birth >= N_CP2   # killed in the cone (the larger one)
+    birth, death = st_fin[4][0]
+    assert birth < N_CP2    # born in CP^2 (the smaller filtration value)
+    assert death >= N_CP2   # killed in the cone (the larger one)
 
 
 def test_cone_cp2_sq2_shorter_than_h4_bar():
@@ -377,8 +377,8 @@ def test_cone_cp2_ordinary_h0_essential_h2_h4_boundary_bar():
 
     H^0: one essential bar (the single connected component survives).
     H^2 and H^4: exactly one bar each spans the CP^2/cone boundary —
-    born in the CP^2 part (death < N_CP2) and killed by a cone simplex
-    (birth >= N_CP2).
+    born in the CP^2 part (birth < N_CP2) and killed by a cone simplex
+    (death >= N_CP2).
     """
     ordinary, _ = _cone_cp2_simplex_tree().compute_steenrod_barcodes(k=2, absolute=True)
     ord_fin, ord_inf = ordinary

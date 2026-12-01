@@ -36,12 +36,16 @@ namespace Gudhi {
  *      ``(finites_per_dim, infinites_per_dim)``:
  *
  *        * ``finites_per_dim``  — ``list`` of numpy arrays of shape ``(n_bars, 2)``,
- *          rows are ``(death_value, birth_value)`` with ``death < birth``,
- *          encoding the relative-cohomology bar ``[a_p, a_{q+1})`` of
+ *          rows are ``(birth, death)`` with ``birth < death`` (GUDHI
+ *          labelling: slot 0 lower, slot 1 upper endpoint), encoding the
+ *          relative-cohomology bar ``[a_p, a_{q+1})`` of
  *          Lupo, Medina-Mardones, Tauzin (2022) §2.4.
  *        * ``infinites_per_dim`` — ``list`` of numpy arrays of shape ``(n_bars,)``,
- *          birth values of essential bars; the implicit lower endpoint is
- *          ``-inf`` (a_0).
+ *          the single finite endpoint ``a`` of each essential bar, whose
+ *          relative-cohomology interval is ``[-inf, a)``.
+ *
+ * The C++ core keeps the index names of the original ``steenroder`` code,
+ * which calls the lower endpoint ``death_idx`` and the upper ``birth_idx``.
  *
  * Coefficients are GF(2); no field parameter is exposed.
  */
@@ -201,9 +205,10 @@ class Steenrod_barcode_interface {
           // cohomology.  Expose only the upper endpoint a_{q+1}.
           out.infinite[d].push_back(fv[birth_idx]);
         } else {
-          // Finite bar: ``(death_value, birth_value)``, encoding the
-          // relative-cohomology interval [a_p, a_{q+1}); the reduction
-          // guarantees fv[death_idx] < fv[birth_idx].
+          // Finite bar: emitted as (lower, upper) = GUDHI's
+          // ``(birth, death)``, encoding the relative-cohomology interval
+          // [a_p, a_{q+1}); the reduction guarantees
+          // fv[death_idx] < fv[birth_idx].
           out.finite[d].push_back({fv[death_idx], fv[birth_idx]});
         }
       }

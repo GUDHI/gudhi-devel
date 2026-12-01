@@ -52,10 +52,11 @@ namespace steenrod_persistence {
   \section userinterface User interface
 
   <b>Python.</b> The module is exposed on the Python simplex tree as
-  ``gudhi.SimplexTree.compute_steenrod_barcodes(k)``. Following the same
-  ergonomic as ``compute_persistence``, it returns an object with both the
-  ordinary barcode and the Sq\f$^k\f$ Steenrod barcode, indexed by cohomological
-  dimension. No prior call to ``compute_persistence`` is required.
+  ``gudhi.SimplexTree.compute_steenrod_barcodes(k)``. It returns a pair
+  ``(ordinary, steenrod)`` holding the ordinary barcode and the Sq\f$^k\f$
+  Steenrod barcode; each is itself a pair ``(finites, infinites)`` of lists of
+  numpy arrays indexed by cohomological dimension. No prior call to
+  ``compute_persistence`` is required.
 
   <b>C++.</b> Pass a \ref Filtration_by_dim directly to \ref barcodes to obtain
   a \ref Barcodes_result. There is no C++ method on \c Simplex_tree — this

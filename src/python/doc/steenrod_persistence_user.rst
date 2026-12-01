@@ -81,13 +81,18 @@ The default **relative** convention (``absolute=False``) returns each
 barcode as a pair ``(finites_per_dim, infinites_per_dim)``:
 
 * ``finites[d]`` is a numpy array of shape ``(n_bars, 2)`` whose rows are
-  ``(death_value, birth_value)`` with ``death < birth``, encoding the
-  relative-cohomology bar ``[a_p, a_{q+1})`` of Lupo, Medina-Mardones,
-  Tauzin (2022) §2.4.
+  ``(birth, death)`` with ``birth < death``, as elsewhere in GUDHI: slot 0
+  is the lower and slot 1 the upper endpoint of the relative-cohomology bar
+  ``[a_p, a_{q+1})`` of Lupo, Medina-Mardones, Tauzin (2022) §2.4.
 
 * ``infinites[d]`` is a numpy array of shape ``(n_bars,)`` listing the
-  birth values of essential bars; the implicit lower endpoint of the
-  relative-cohomology interval is ``-inf``.
+  single finite endpoint ``a`` of each essential bar.  The
+  relative-cohomology interval is ``[-inf, a)``; read in absolute
+  cohomology it is the bar ``[a, +inf)`` born at ``a``.
+
+The original ``steenroder`` package labels the same two slots
+``(death, birth)`` because it reduces in reverse filtration order; the
+numerical contents are identical.
 
 Sq\ :sup:`k` Steenrod bars sit at one relative dimension higher than the
 absolute image degree they represent.
@@ -99,6 +104,15 @@ Numerical values do not change.  The conversion is well-defined only
 when the relative ordinary barcode has no essential bars at degrees
 ``[1, max_dim]`` (the duality bijection of LMT 2022 §3.3); a
 ``UserWarning`` is emitted otherwise.
+
+.. note::
+
+    The condition fails as soon as the complex has a class in degree 1 or
+    higher that never dies.  This is the typical situation for a Rips
+    complex built on a point cloud with non-trivial topology, so expect
+    the warning there unless the complex has been coned off, as in the
+    example below.  The relative output (``absolute=False``) is always
+    valid.
 
 .. testcode::
 

@@ -282,7 +282,10 @@ class SimplexTree(t._Simplex_tree_python_interface):
             interpretation rests on a duality bijection that requires the
             relative ordinary barcode to have no essential bars at degrees
             ``[1, max_dim]``; a :class:`UserWarning` is emitted when this
-            condition is not satisfied.
+            condition is not satisfied.  It fails as soon as the complex
+            has a class in degree 1 or higher that never dies, which is
+            the typical situation for a Rips complex that has not been
+            coned off.
         :type absolute: bool
         :param max_dim: if not ``None``, cap the reduction just above
             dimension ``max_dim`` instead of running it over the whole
@@ -302,12 +305,19 @@ class SimplexTree(t._Simplex_tree_python_interface):
             arrays:
 
             * ``finites[d]`` has shape ``(n_bars, 2)``; rows are
-              ``(death_value, birth_value)`` with ``death < birth``,
-              encoding the relative-cohomology bar ``[a_p, a_{q+1})`` of
-              Lupo, Medina-Mardones, Tauzin (2022) §2.4.
+              ``(birth, death)`` with ``birth < death``, as elsewhere in
+              GUDHI: slot 0 is the lower and slot 1 the upper endpoint of
+              the relative-cohomology bar ``[a_p, a_{q+1})`` of Lupo,
+              Medina-Mardones, Tauzin (2022) §2.4.
             * ``infinites[d]`` has shape ``(n_bars,)``; entries are the
-              birth values of essential bars (the implicit lower endpoint
-              of the relative-cohomology interval is ``-inf``).
+              single finite endpoint ``a`` of each essential bar.  The
+              relative-cohomology interval is ``[-inf, a)``; read in
+              absolute cohomology it is the bar ``[a, +inf)`` born at
+              ``a``.
+
+            The original ``steenroder`` package labels the same two slots
+            ``(death, birth)`` because it reduces in reverse filtration
+            order; the numerical contents are identical.
 
             For Steenrod, ``finites[d]`` and ``infinites[d]`` are empty for
             ``d < k + 1`` — the first ``k`` relative dimensions are
