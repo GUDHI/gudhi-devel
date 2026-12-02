@@ -520,6 +520,14 @@ class Persistent_cohomology {
    */
   void plus_equal_column(Column & target, A_ds_type const& other  // value_type is pair<Simplex_key,Arith_element>
                          , Arith_element w) {
+    // A product of nonzero coefficients can vanish in a product of fields.
+    auto insert_if_nonzero = [&](auto position, const auto& entry) {
+      Arith_element value = coeff_field_.times(entry.second, w);
+      if (value != coeff_field_.additive_identity()) {
+        Cell * cell = cell_pool_.construct(entry.first, std::move(value), &target);
+        target.col_.insert(position, *cell);
+      }
+    };
     auto target_it = target.col_.begin();
     auto other_it = other.begin();
     while (target_it != target.col_.end() && other_it != other.end()) {
@@ -527,12 +535,7 @@ class Persistent_cohomology {
         ++target_it;
       } else {
         if (target_it->key_ > other_it->first) {
-          Cell * cell_tmp = cell_pool_.construct(Cell(other_it->first   // key
-              , coeff_field_.additive_identity(), &target));
-
-          cell_tmp->coefficient_ = coeff_field_.plus_times_equal(cell_tmp->coefficient_, other_it->second, w);
-
-          target.col_.insert(target_it, *cell_tmp);
+          insert_if_nonzero(target_it, *other_it);
 
           ++other_it;
         } else {  // it1->key == it2->key
@@ -554,9 +557,7 @@ class Persistent_cohomology {
       }
     }
     while (other_it != other.end()) {
-      Cell * cell_tmp = cell_pool_.construct(Cell(other_it->first, coeff_field_.additive_identity(), &target));
-      cell_tmp->coefficient_ = coeff_field_.plus_times_equal(cell_tmp->coefficient_, other_it->second, w);
-      target.col_.insert(target.col_.end(), *cell_tmp);
+      insert_if_nonzero(target.col_.end(), *other_it);
 
       ++other_it;
     }
