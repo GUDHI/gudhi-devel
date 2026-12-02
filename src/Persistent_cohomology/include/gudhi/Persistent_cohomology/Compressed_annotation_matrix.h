@@ -61,10 +61,10 @@ class Persistent_cohomology_entry : public base_hook_cam_h, public base_hook_cam
 
   using Column = Persistent_cohomology_column<SimplexKey, ArithmeticElement>;
 
-  Persistent_cohomology_entry(SimplexKey key, ArithmeticElement x, Column* self_col)
+  Persistent_cohomology_entry(SimplexKey key, const ArithmeticElement& x, Column* self_col)
       : key_(key), coefficient_(x), self_col_(self_col) {}
 
-  ArithmeticElement get_element() const { return coefficient_; }
+  const ArithmeticElement& get_element() const { return coefficient_; }
   Column const* get_column_index() const { return self_col_; }
   SimplexKey get_row_index() const { return key_; }
 
@@ -181,7 +181,7 @@ class Compressed_annotation_matrix {
 
   const Field_operators& get_field_operators() const { return coeff_field_; }
 
-  void insert_column(ID_index idx, Element e) {
+  void insert_column(ID_index idx, const Element& e) {
     // Create a column containing only one entry,
     Column* new_col = column_pool_.construct(idx);
     Entry* new_entry = entry_pool_.construct(idx, e, new_col);
@@ -213,7 +213,7 @@ class Compressed_annotation_matrix {
   }
 
   template <class Entry_range>
-  void multiply_source_and_add_to(Element coefficient, const Entry_range& sourceColumn, Index targetColumnIndex) {
+  void multiply_source_and_add_to(const Element& coefficient, const Entry_range& sourceColumn, Index targetColumnIndex) {
     Column* targetColumn = const_cast<Column*>(targetColumnIndex);
 
     // Disconnect the column from the rows in the CAM.
@@ -282,7 +282,7 @@ class Compressed_annotation_matrix {
   template <class Entry_range>
   void plus_equal_column(Column& target,
                          Entry_range const& other,  // value_type is pair<Cell_key,Arith_element>
-                         Characteristic w) {
+                         const Characteristic& w) {
     auto target_it = target.col_.begin();
     auto other_it = other.begin();
     while (target_it != target.col_.end() && other_it != other.end()) {

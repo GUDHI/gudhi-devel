@@ -108,7 +108,7 @@ class Persistent_cohomology_base {
   KeyHandleMap* key_handle_map_;
   Cam cam_;
 
-  void _create_cocycle(Cell_handle sigma, Arith_element x, Arith_element characteristic) {
+  void _create_cocycle(Cell_handle sigma, const Arith_element& x, const Arith_element& characteristic) {
     Cell_key key = key_handle_map_->key(sigma);
     cam_.insert_column(key, x);
     transverse_idx_[key] = characteristic;  // insert the new row
@@ -192,8 +192,8 @@ class Persistent_cohomology_base {
    * a_ds, the annotation of the boundary of simplex sigma. This key
    * is "death_key".*/
   template <class F>
-  void _destroy_cocycle(Cell_handle sigma, A_ds_type const& a_ds, Cell_key death_key, Arith_element inv_x,
-                        Arith_element characteristic, F&& add_pair) {
+  void _destroy_cocycle(Cell_handle sigma, A_ds_type const& a_ds, Cell_key death_key, const Arith_element& inv_x,
+                        const Arith_element& characteristic, F&& add_pair) {
     const auto& coeff_field = cam_.get_field_operators();
     // Create a finite persistent interval for which the interval exists
     std::forward<F>(add_pair)(key_handle_map_->cell(death_key), sigma, characteristic);
@@ -243,21 +243,28 @@ class Polytopal_persistent_cohomology_base : public Persistent_cohomology_base<C
         zero_cocycles_() {};
 
   template <class Cell_boundary_range = std::initializer_list<Cell_handle>, class F>
-  void update_cohomology_groups(Cell_handle sigma, const Cell_boundary_range& boundary, bool kill_only, F&& add_pair) {
-    std::vector<Cell_handle> b(boundary.begin(), boundary.end());
-    GUDHI_CHECK(b.size() != 1, std::invalid_argument("Boundary of polytopial cell cannot be of size 1."));
-    std::size_t dim = b.empty() ? 0 : b.size() - 1;  // true for at least dim 0 and 1
-    switch (dim) {
-      case 0:
+  void update_cohomology_groups(Cell_handle sigma, const Cell_boundary_range& boundary, int dimension, bool kill_only,
+                                F&& add_pair) {
+    switch (dimension) {
+      case 0: {
         _update_vertex_cohomology_groups(sigma);
         break;
-      case 1:
-        _update_edge_cohomology_groups(sigma, Base::key_handle_map_->key(b[0]), Base::key_handle_map_->key(b[1]),
-                                       kill_only, std::forward<F>(add_pair));
+      }
+      case 1: {
+        auto it = boundary.begin();
+        GUDHI_CHECK(it != boundary.end(), std::invalid_argument("Edge must have two endpoints."));
+        Cell_key u = Base::key_handle_map_->key(*it);
+        ++it;
+        GUDHI_CHECK(it != boundary.end(), std::invalid_argument("Edge must have two endpoints."));
+        Cell_key v = Base::key_handle_map_->key(*it);
+        GUDHI_CHECK(++it == boundary.end(), std::invalid_argument("Edge must have two endpoints."));
+        _update_edge_cohomology_groups(sigma, u, v, kill_only, std::forward<F>(add_pair));
         break;
-      default:
-        Base::update_cohomology_groups(sigma, b, kill_only, std::forward<F>(add_pair));
+      }
+      default: {
+        Base::update_cohomology_groups(sigma, boundary, kill_only, std::forward<F>(add_pair));
         break;
+      }
     }
   }
 

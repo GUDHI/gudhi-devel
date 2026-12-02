@@ -147,7 +147,7 @@ class Persistent_cohomology {
       cpx_->assign_key(sh, ++idx_fil);
       int dim_simplex = cpx_->dimension(sh);
       base_.update_cohomology_groups(
-          sh, cpx_->boundary_simplex_range(sh), dim_max_ == dim_simplex,
+          sh, cpx_->boundary_simplex_range(sh), dim_simplex, dim_max_ == dim_simplex,
           [this](Simplex_handle birth, Simplex_handle death, const Arith_element& characteristic) {
             if (interval_length_policy(birth, death)) {
               persistent_pairs_.emplace_back(birth, death, characteristic);
