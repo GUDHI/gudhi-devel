@@ -185,7 +185,12 @@ class Multi_field_operators {
     return r;
   }
 
-  /** @brief Stores `(e * m + a) % characteristic` in @p e. */
+  /**
+   * @brief Stores `(e * m + a) % characteristic` in @p e.
+   * @warning The variable passed as `a` has to be distinct from the variable passed as `e`. Otherwise it will be
+   * wrongly overwritten. As solving this possibility forces the allocation of a temporary element, it defies the
+   * advantage of using the "inplace" variant. So if this cases is necessary, use @ref multiply_and_add instead.
+   */
   void multiply_and_add_inplace_front(Element& e, const Element& m, const Element& a) const {
     mpz_mul(_z(e), _z(e), _z(m));
     mpz_add(_z(e), _z(e), _z(a));
@@ -207,14 +212,23 @@ class Multi_field_operators {
     return r;
   }
 
-  /** @brief Stores `((e + a) * m) % characteristic` in @p e. */
+  /**
+   * @brief Stores `((e + a) * m) % characteristic` in @p e.
+   * @warning The variable passed as `m` has to be distinct from the variable passed as `e`. Otherwise it will be
+   * wrongly overwritten. As solving this possibility forces the allocation of a temporary element, it defies the
+   * advantage of using the "inplace" variant. So if this cases is necessary, use @ref add_and_multiply instead.
+   */
   void add_and_multiply_inplace_front(Element& e, const Element& a, const Element& m) const {
     mpz_add(_z(e), _z(e), _z(a));
     mpz_mul(_z(e), _z(e), _z(m));
     get_value_inplace(e);
   }
 
-  /** @brief Stores `((e + a) * m) % characteristic` in @p m. */
+  /**
+   * @brief Stores `((e + a) * m) % characteristic` in @p m. Does not really bring any advantage to
+   * @ref add_and_multiply as an intermediate element has to be allocated anyway and exists mostly for interface
+   * purposes.
+   */
   void add_and_multiply_inplace_back(const Element& e, const Element& a, Element& m) const {
     Element t;
     mpz_add(_z(t), _z(e), _z(a));
@@ -339,7 +353,12 @@ class Multi_field_operators {
     return r;
   }
 
-  /** @brief Same as @ref multiply_and_add_inplace_front, but requires `e, m, a < characteristic`. */
+  /**
+   * @brief Same as @ref multiply_and_add_inplace_front, but requires `e, m, a < characteristic`.
+   * @warning The variable passed as `a` has to be distinct from the variable passed as `e`. Otherwise it will be
+   * wrongly overwritten. As solving this possibility forces the allocation of a temporary element, it defies the
+   * advantage of using the "inplace" variant. So if this cases is necessary, use @ref multiply_and_add_reduced instead.
+   */
   void multiply_and_add_inplace_front_reduced(Element& e, const Element& m, const Element& a) const {
     mpz_mul(_z(e), _z(e), _z(m));
     mpz_add(_z(e), _z(e), _z(a));

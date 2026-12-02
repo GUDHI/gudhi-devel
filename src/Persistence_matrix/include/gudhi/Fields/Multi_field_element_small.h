@@ -353,7 +353,7 @@ class Multi_field_element_with_small_characteristics {
    *
    * @return The product of all characteristics.
    */
-  static constexpr Characteristic get_characteristic() { return op_.get_characteristic(); }
+  static Characteristic get_characteristic() { return op_.get_characteristic(); }
 
   /**
    * @brief Returns the value of the element.
