@@ -73,7 +73,7 @@ class Zp_field_operators {
   using Element = Unsigned_integer_type; /**< Type for the elements in the field. */
   using Characteristic = Element;        /**< Type for the field characteristic. */
   template <typename... Ts>
-  using isIntegers = std::enable_if_t<(std::is_integral_v<Ts> && ...)>;
+  using isIntegers = std::enable_if_t<std::conjunction_v<std::is_integral<Ts>...> >;
 
  private:
   using Reducer = Gudhi::numbers::Modular_reducer<Element>;

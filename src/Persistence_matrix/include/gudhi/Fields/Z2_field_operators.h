@@ -38,7 +38,7 @@ class Z2_field_operators {
   template <class T>
   using isInteger = std::enable_if_t<std::is_integral_v<T> >;
   template <typename... Ts>
-  using isIntegers = std::enable_if_t<(std::is_integral_v<Ts> && ...)>;
+  using isIntegers = std::enable_if_t<std::conjunction_v<std::is_integral<Ts>...> >;
 
   constexpr static const Characteristic nullCharacteristic = 2;
 
