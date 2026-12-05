@@ -283,6 +283,14 @@ class Compressed_annotation_matrix {
   void plus_equal_column(Column& target,
                          Entry_range const& other,  // value_type is pair<Cell_key,Arith_element>
                          const Characteristic& w) {
+    // A product of nonzero coefficients can vanish in a product of fields.
+    auto insert_if_nonzero = [&](auto position, const auto& entry) {
+      Element value = coeff_field_.times(entry.second, w);
+      if (value != coeff_field_.additive_identity()) {
+        Entry * cell = entry_pool_.construct(entry.first, std::move(value), &target);
+        target.col_.insert(position, *cell);
+      }
+    };
     auto target_it = target.col_.begin();
     auto other_it = other.begin();
     while (target_it != target.col_.end() && other_it != other.end()) {
@@ -290,12 +298,7 @@ class Compressed_annotation_matrix {
         ++target_it;
       } else {
         if (target_it->key_ > other_it->first) {
-          Entry* entry_tmp = entry_pool_.construct(other_it->first, coeff_field_.additive_identity(), &target);
-
-          entry_tmp->coefficient_ = coeff_field_.plus_times_equal(entry_tmp->coefficient_, other_it->second, w);
-
-          target.col_.insert(target_it, *entry_tmp);
-
+          insert_if_nonzero(target_it, *other_it);
           ++other_it;
         } else {  // it1->key == it2->key
           // target_it->coefficient_ <- target_it->coefficient_ + other_it->second * w
@@ -316,10 +319,7 @@ class Compressed_annotation_matrix {
       }
     }
     while (other_it != other.end()) {
-      Entry* entry_tmp = entry_pool_.construct(other_it->first, coeff_field_.additive_identity(), &target);
-      entry_tmp->coefficient_ = coeff_field_.plus_times_equal(entry_tmp->coefficient_, other_it->second, w);
-      target.col_.insert(target.col_.end(), *entry_tmp);
-
+      insert_if_nonzero(target.col_.end(), *other_it);
       ++other_it;
     }
   }
