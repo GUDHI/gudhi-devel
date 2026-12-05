@@ -219,18 +219,21 @@ using Modular_reducer =
  */
 constexpr bool is_prime_miller_rabin(std::uint64_t n) noexcept {
   constexpr std::array<std::uint64_t, 12> smallPrimes = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37};
+  constexpr std::array<std::uint64_t, 3> basesSmall = {2, 7, 61};
   if (n < 2) return false;
   for (std::uint64_t q : smallPrimes) {
     if (n == q) return true;
     if (n % q == 0) return false;
   }
+  // last basesSmall to test as not in smallPrimes
+  if (n == basesSmall[2]) return true;
+  if (n % basesSmall[2] == 0) return false;
   std::uint64_t d = n - 1;
   unsigned int s = 0;
   while ((d & 1U) == 0) {
     d >>= 1;
     ++s;
   }
-  constexpr std::array<std::uint64_t, 3> basesSmall = {2, 7, 61};
   const bool small = n < 4759123141ULL;
   const std::size_t nbBases = small ? 3 : 12;
   for (std::size_t i = 0; i < nbBases; ++i) {

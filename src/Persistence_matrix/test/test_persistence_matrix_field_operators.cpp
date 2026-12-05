@@ -963,6 +963,14 @@ BOOST_AUTO_TEST_CASE(Field_operators_opposite_and_inverse) {
 #endif
 }
 
+#ifdef PM_GMP_FOUND
+mpz_class to_mpz(std::uint64_t value) {
+  mpz_class result;
+  mpz_import(result.get_mpz_t(), 1, 1, sizeof(value), 0, 0, &value);
+  return result;
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(Field_operators_element_types) {
   // largest allowed characteristics
   BOOST_CHECK_EQUAL(Zp_field_operators<std::uint8_t>(127).get_characteristic(), 127);
@@ -1006,20 +1014,20 @@ BOOST_AUTO_TEST_CASE(Field_operators_element_types) {
                                     std::make_pair(5, 53), std::make_pair(2, 2)}) {
     Multi_field_operators_with_small_characteristics<std::uint64_t> small(range.first, range.second);
     Multi_field_operators big(range.first, range.second);
-    BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(small.get_characteristic())), big.get_characteristic());
+    BOOST_CHECK_EQUAL(to_mpz(small.get_characteristic()), big.get_characteristic());
     const auto elements = sample_elements(small, 12);
     for (std::uint64_t a : elements) {
-      const mpz_class A(static_cast<unsigned long>(a));
-      BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(small.get_opposite(a))), big.get_opposite(A));
+      const mpz_class A(a);
+      BOOST_CHECK_EQUAL(to_mpz(small.get_opposite(a)), big.get_opposite(A));
       for (std::uint64_t b : elements) {
-        const mpz_class B(static_cast<unsigned long>(b));
-        BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(small.add(a, b))), big.add(A, B));
-        BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(small.multiply(a, b))), big.multiply(A, B));
-        BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(small.subtract(a, b))), big.subtract(A, B));
+        const mpz_class B(b);
+        BOOST_CHECK_EQUAL(to_mpz(small.add(a, b)), big.add(A, B));
+        BOOST_CHECK_EQUAL(to_mpz(small.multiply(a, b)), big.multiply(A, B));
+        BOOST_CHECK_EQUAL(to_mpz(small.subtract(a, b)), big.subtract(A, B));
         const auto rs = small.get_partial_inverse(a, small.get_characteristic());
         const auto rb = big.get_partial_inverse(A, big.get_characteristic());
-        BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(rs.first)), rb.first);
-        BOOST_CHECK_EQUAL(mpz_class(static_cast<unsigned long>(rs.second)), rb.second);
+        BOOST_CHECK_EQUAL(to_mpz(rs.first), rb.first);
+        BOOST_CHECK_EQUAL(to_mpz(rs.second), rb.second);
       }
     }
   }

@@ -546,20 +546,11 @@ BOOST_AUTO_TEST_CASE(Shared_Multi_Field_properties) {
 namespace {
 
 using ll = long long int;
-using ull = unsigned long long int;
 
 ll ref_mod(ll v, ll p) {
   const ll r = v % p;
   return r < 0 ? r + p : r;
 }
-
-template <class T>
-ull to_ull(const T& x) {
-  return static_cast<ull>(x);
-}
-#ifdef PM_GMP_FOUND
-ull to_ull(const mpz_class& x) { return x.get_ui(); }  // unsigned long has 64 bits on LP64 platforms
-#endif
 
 // Ring axioms, opposites and subtraction for the first `nb` elements F(0), F(1), ...
 template <class F>
@@ -676,12 +667,26 @@ void test_element_mixed_integer_arithmetic(ll p) {
   BOOST_CHECK(F(false) == F(0));
 }
 
-// Elements of the multi-field with `first` and `second` as primes: same results with the small elements and the GMP
-// elements.
+#ifdef PM_GMP_FOUND
+mpz_class to_mpz(std::uint64_t value) {
+  mpz_class result;
+  mpz_import(result.get_mpz_t(), 1, 1, sizeof(value), 0, 0, &value);
+  return result;
+}
+
+std::uint64_t from_mpz(const mpz_class& value) {
+  static const mpz_class max_value("18446744073709551615");
+  if (value < 0 || value > max_value) throw std::out_of_range("mpz_class value does not fit in uint64_t");
+  std::uint64_t result = 0;
+  mpz_export(&result, nullptr, 1, sizeof(result), 0, 0, value.get_mpz_t());
+  return result;
+}
+#endif
+
 template <class F>
-std::vector<ull> element_values(int nb, ull P) {
-  std::vector<ull> res = {0, 1, 2, P - 1};
-  ull state = 99;
+std::vector<std::uint64_t> element_values(int nb, std::uint64_t P) {
+  std::vector<std::uint64_t> res = {0, 1, 2, P - 1};
+  std::uint64_t state = 99;
   while (static_cast<int>(res.size()) < nb) {
     state = (state * 6364136223846793005ULL) + 1442695040888963407ULL;
     res.push_back((state >> 11) % P);
@@ -807,30 +812,30 @@ BOOST_AUTO_TEST_CASE(Field_element_types) {
 #ifdef PM_GMP_FOUND
   using Big47 = Multi_field_element<2, 47>;
   using Big53 = Multi_field_element<5, 53>;
-  BOOST_CHECK_EQUAL(Big47::get_characteristic().get_ui(), Small47::get_characteristic());
-  for (ull a : values47) {
+  BOOST_CHECK_EQUAL(from_mpz(Big47::get_characteristic()), Small47::get_characteristic());
+  for (std::uint64_t a : values47) {
     const Small47 sa(a);
-    const Big47 ba(static_cast<unsigned long>(a));
-    BOOST_CHECK_EQUAL(to_ull(sa.get_opposite().get_value()), to_ull(ba.get_opposite().get_value()));
-    BOOST_CHECK_EQUAL(to_ull(sa.get_inverse().get_value()), to_ull(ba.get_inverse().get_value()));
-    for (ull b : values47) {
+    const Big47 ba(to_mpz(a));
+    BOOST_CHECK_EQUAL(sa.get_opposite().get_value(), from_mpz(ba.get_opposite().get_value()));
+    BOOST_CHECK_EQUAL(sa.get_inverse().get_value(), from_mpz(ba.get_inverse().get_value()));
+    for (std::uint64_t b : values47) {
       const Small47 sb(b);
-      const Big47 bb(static_cast<unsigned long>(b));
-      BOOST_CHECK_EQUAL(to_ull((sa + sb).get_value()), to_ull((ba + bb).get_value()));
-      BOOST_CHECK_EQUAL(to_ull((sa * sb).get_value()), to_ull((ba * bb).get_value()));
-      BOOST_CHECK_EQUAL(to_ull((sa - sb).get_value()), to_ull((ba - bb).get_value()));
+      const Big47 bb(to_mpz(b));
+      BOOST_CHECK_EQUAL((sa + sb).get_value(), from_mpz((ba + bb).get_value()));
+      BOOST_CHECK_EQUAL((sa * sb).get_value(), from_mpz((ba * bb).get_value()));
+      BOOST_CHECK_EQUAL((sa - sb).get_value(), from_mpz((ba - bb).get_value()));
     }
   }
-  for (ull a : values53) {
+  for (std::uint64_t a : values53) {
     const Small53 sa(a);
-    const Big53 ba(static_cast<unsigned long>(a));
+    const Big53 ba(to_mpz(a));
     const auto ps = sa.get_partial_inverse(Small53::get_characteristic());
     const auto pb = ba.get_partial_inverse(Big53::get_characteristic());
-    BOOST_CHECK_EQUAL(to_ull(ps.first.get_value()), to_ull(pb.first.get_value()));
-    BOOST_CHECK_EQUAL(to_ull(ps.second), to_ull(pb.second));
+    BOOST_CHECK_EQUAL(ps.first.get_value(), from_mpz(pb.first.get_value()));
+    BOOST_CHECK_EQUAL(ps.second, from_mpz(pb.second));
   }
 #endif
-  for (ull a : values47) {
+  for (std::uint64_t a : values47) {
     const Small47 sa(a);
     BOOST_CHECK(sa + sa.get_opposite() == Small47(0));
     BOOST_CHECK((sa * Small47(1)) == sa);
