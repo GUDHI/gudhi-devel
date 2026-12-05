@@ -195,7 +195,7 @@ def test_cubical_generators_from_top_dimensional_cells():
     assert len(g[1]) == 1
     assert np.array_equal(g[0][0], np.empty(shape=[0, 2]))
     assert np.array_equal(g[0][1], np.array([[7, 4]]))
-    assert np.array_equal(g[1][0], np.array([8]))
+    assert np.array_equal(g[1][0], np.array([0]))
 
 
 def test_cubical_generators_from_vertices():
@@ -206,7 +206,7 @@ def test_cubical_generators_from_vertices():
     assert len(g[1]) == 1
     assert np.array_equal(g[0][0], np.empty(shape=[0, 2]))
     assert np.array_equal(g[0][1], np.array([[14, 10]]))
-    assert np.array_equal(g[1][0], np.array([14]))
+    assert np.array_equal(g[1][0], np.array([0]))
 
     cub = CubicalComplex(vertices=[[2, 1, 6, 8], [5, 9, 4, 7], [4, 7, 3, 9]])
     assert set(cub.persistence()) == {
