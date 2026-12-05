@@ -1017,10 +1017,10 @@ BOOST_AUTO_TEST_CASE(Field_operators_element_types) {
     BOOST_CHECK_EQUAL(to_mpz(small.get_characteristic()), big.get_characteristic());
     const auto elements = sample_elements(small, 12);
     for (std::uint64_t a : elements) {
-      const mpz_class A(a);
+      const mpz_class A(to_mpz(a));
       BOOST_CHECK_EQUAL(to_mpz(small.get_opposite(a)), big.get_opposite(A));
       for (std::uint64_t b : elements) {
-        const mpz_class B(b);
+        const mpz_class B(to_mpz(b));
         BOOST_CHECK_EQUAL(to_mpz(small.add(a, b)), big.add(A, B));
         BOOST_CHECK_EQUAL(to_mpz(small.multiply(a, b)), big.multiply(A, B));
         BOOST_CHECK_EQUAL(to_mpz(small.subtract(a, b)), big.subtract(A, B));
