@@ -361,6 +361,10 @@ gudhi_add_boost_test(Persistence_matrix_test_persistence_matrix_matrix_zp_chain_
 ### Field Tests
 
 if(GMP_FOUND AND GMPXX_FOUND)
+  if (MSVC)
+    set_source_files_properties(test_persistence_matrix_field.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+    set_source_files_properties(test_persistence_matrix_field_operators.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+  endif()
   add_executable_with_targets(Persistence_matrix_test_persistence_matrix_field test_persistence_matrix_field.cpp TBB::tbb)
   target_compile_options(Persistence_matrix_test_persistence_matrix_field PUBLIC -DPM_GMP_FOUND)
   target_link_libraries(Persistence_matrix_test_persistence_matrix_field ${GMPXX_LIBRARIES} ${GMP_LIBRARIES})
