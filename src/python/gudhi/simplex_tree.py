@@ -18,6 +18,7 @@ __license__ = "MIT"
 import numpy as np
 from numpy.typing import ArrayLike
 import warnings
+from collections.abc import Callable, Sequence
 
 from gudhi import _simplex_tree_ext as t
 
@@ -91,8 +92,6 @@ class SimplexTree(t._Simplex_tree_python_interface):
 
         .. deprecated:: 3.2.0
         """
-        import warnings
-
         warnings.warn(
             "Since Gudhi 3.2, calling SimplexTree.initialize_filtration is unnecessary.",
             DeprecationWarning,
@@ -155,7 +154,7 @@ class SimplexTree(t._Simplex_tree_python_interface):
 
     def insert_batch(self, vertex_array: ArrayLike, filtrations: ArrayLike) -> SimplexTree:
         """Inserts k-simplices given by a sparse array in a format similar
-        to `torch.sparse <https://pytorch.org/docs/stable/sparse.html>`_.
+        to `torch.sparse <https://docs.pytorch.org/docs/stable/sparse.html>`_.
         The n-th simplex has vertices `vertex_array[0,n]`, ...,
         `vertex_array[k,n]` and filtration value `filtrations[n]`.
         If a simplex is repeated, the smallest filtration value is used.
@@ -202,7 +201,8 @@ class SimplexTree(t._Simplex_tree_python_interface):
             original filtration values due to the internal transformation (scaling to [-2,-1]) that is
             performed on these values during the computation of extended persistence.
 
-        This `notebook <https://github.com/GUDHI/TDA-tutorial/blob/master/Tuto-GUDHI-extended-persistence.ipynb>`_
+        This
+        `notebook <https://github.com/GUDHI/TDA-tutorial/blob/master/tutorials/Tuto-GUDHI-extended-persistence.ipynb>`_
         explains how to compute an extension of persistence called extended persistence.
         """
         self._pers = t._Simplex_tree_persistence_interface(self, False)
@@ -569,3 +569,21 @@ class SimplexTree(t._Simplex_tree_python_interface):
             warnings.warn(message, RuntimeWarning)
         super()._collapse_edges(nb_iterations)
         return self
+
+    def expansion_with_blocker(self, max_dim: int, blocker_func: Callable[[Sequence[int]], bool]) -> None:
+        """Please consider using :func:`expansion_with_blockers`
+
+        :param max_dim: Expansion maximal dimension value.
+        :type max_dim: int
+        :param blocker_func: Blocker oracle.
+        :type blocker_func: Callable[[Sequence[int]], bool]
+        :rtype: None
+
+        .. deprecated:: 3.14.0
+        """
+        warnings.warn(
+            "Since Gudhi 3.14, calling SimplexTree.expansion_with_blocker is deprecated. Please consider using "\
+            "SimplexTree.expansion_with_blockers.",
+            DeprecationWarning,
+        )
+        super().expansion_with_blockers(max_dim, blocker_func)
