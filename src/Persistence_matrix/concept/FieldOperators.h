@@ -114,6 +114,11 @@ class FieldOperators {
   Element get_inverse_reduced(const Element& e) const;
 
   /**
+   * @brief Returns the opposite of the given element in the field. Can assume that \f$ 0 \leq e < charac \f$.
+   */
+  Element get_opposite_reduced(Element e) const;
+
+  /**
    * @brief Returns the additive identity of the field.
    */
   static const Element& get_additive_identity();

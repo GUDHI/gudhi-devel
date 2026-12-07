@@ -253,7 +253,7 @@ class Heap_column : public Master_matrix::Column_dimension_option, public Master
   } entryPointerComp_;
 
   Column_support column_;
-  unsigned int insertsSinceLastPrune_;
+  Index insertsSinceLastPrune_;
   Field_operators const* operators_;
   Entry_constructor* entryPool_;
 

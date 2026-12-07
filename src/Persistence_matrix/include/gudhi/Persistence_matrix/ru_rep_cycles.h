@@ -261,7 +261,8 @@ RU_representative_cycles<Master_matrix>::_get_inverse(Index c)
       if constexpr (Master_matrix::Option_list::is_z2) {
         e = !e;
       } else {
-        op->subtract_inplace_front(e, cell.get_element() * Master_matrix::get_element(*resIt));
+        op->subtract_inplace_front_reduced(
+            e, op->multiply_reduced(cell.get_element(), Master_matrix::get_element(*resIt)));
       }
     }
   };
@@ -282,14 +283,14 @@ RU_representative_cycles<Master_matrix>::_get_inverse(Index c)
   };
 
   if (c == size - 1) _push_cell(size - 1, _last_diagonal_value());
-  for (int i = size - 2; i >= 0; --i) {
-    E e = static_cast<int>(c) == i;
+  for (std::ptrdiff_t i = size - 2; i >= 0; --i) {
+    E e = c == static_cast<Index>(i);
     auto& line = matrix.get_column(i);
     Content_range r = line.get_non_zero_content_range();
     auto resIt = res.rbegin();
     auto lineIt = r.begin();
     E diag(0);
-    if (static_cast<int>(lineIt->get_row_index()) == i) {
+    if (lineIt->get_row_index() == static_cast<Index>(i)) {
       diag = lineIt->get_element();
       ++lineIt;
     }

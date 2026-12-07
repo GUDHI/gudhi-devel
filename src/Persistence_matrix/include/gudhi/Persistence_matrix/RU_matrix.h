@@ -92,7 +92,7 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
    * (an empty boundary is interpreted as a vertex boundary and not as a non existing simplex).
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead (after creating the
-   * matrix with the @ref RU_matrix(unsigned int, Column_settings*) constructor preferably).
+   * matrix with the @ref RU_matrix(Index, Column_settings*) constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
@@ -105,7 +105,7 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  RU_matrix(unsigned int numberOfColumns, Column_settings* colSettings);
+  RU_matrix(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Copy constructor. If @p colSettings is not a null pointer, its value is kept
    * instead of the one in the copied matrix.
@@ -517,7 +517,7 @@ inline RU_matrix<Master_matrix>::RU_matrix(const std::vector<Boundary_range>& or
 }
 
 template <class Master_matrix>
-inline RU_matrix<Master_matrix>::RU_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
+inline RU_matrix<Master_matrix>::RU_matrix(Index numberOfColumns, Column_settings* colSettings)
     : Pair_opt(),
       Swap_opt(),
       Rep_opt(),
@@ -727,7 +727,7 @@ inline void RU_matrix<Master_matrix>::add_to(Index sourceColumnIndex, Index targ
     mirrorMatrixU_.add_to(targetColumnIndex, sourceColumnIndex);
   else
     mirrorMatrixU_.multiply_source_and_add_to(
-        operators_->get_characteristic() - 1, targetColumnIndex, sourceColumnIndex);
+        operators_->get_opposite_reduced(1), targetColumnIndex, sourceColumnIndex);
 }
 
 template <class Master_matrix>
@@ -738,7 +738,7 @@ inline void RU_matrix<Master_matrix>::multiply_target_and_add_to(Index sourceCol
   reducedMatrixR_.multiply_target_and_add_to(sourceColumnIndex, coefficient, targetColumnIndex);
   // U transposed to avoid row operations
   mirrorMatrixU_.get_column(targetColumnIndex) *= coefficient;
-  mirrorMatrixU_.multiply_source_and_add_to(operators_->get_characteristic() - 1, targetColumnIndex, sourceColumnIndex);
+  mirrorMatrixU_.multiply_source_and_add_to(operators_->get_opposite_reduced(1), targetColumnIndex, sourceColumnIndex);
 }
 
 template <class Master_matrix>
@@ -752,7 +752,7 @@ inline void RU_matrix<Master_matrix>::multiply_source_and_add_to(const Field_ele
     if (coefficient) mirrorMatrixU_.add_to(targetColumnIndex, sourceColumnIndex);
   } else {
     mirrorMatrixU_.multiply_source_and_add_to(
-        operators_->get_characteristic() - coefficient, targetColumnIndex, sourceColumnIndex);
+        operators_->get_opposite_reduced(coefficient), targetColumnIndex, sourceColumnIndex);
   }
 }
 
@@ -941,11 +941,11 @@ inline void RU_matrix<Master_matrix>::_reduce_column_by(Index target, Index sour
     Column& toadd = reducedMatrixR_.get_column(source);
     Field_element coef = toadd.get_pivot_value();
     coef = operators_->get_inverse_reduced(coef);
-    operators_->multiply_inplace_reduced(coef, operators_->get_characteristic() - curr.get_pivot_value());
+    operators_->multiply_inplace_reduced(coef, operators_->get_opposite_reduced(curr.get_pivot_value()));
 
     curr.multiply_source_and_add(toadd, coef);
     auto entry = *mirrorMatrixU_.get_column(target).begin();
-    operators_->multiply_inplace_reduced(entry.get_element(), operators_->get_characteristic() - coef);
+    operators_->multiply_inplace_reduced(entry.get_element(), operators_->get_opposite_reduced(coef));
     // to avoid having to do line operations, U is transposed
     // TODO: explain this somewhere in the documentation...
     mirrorMatrixU_.get_column(source).push_back(entry);

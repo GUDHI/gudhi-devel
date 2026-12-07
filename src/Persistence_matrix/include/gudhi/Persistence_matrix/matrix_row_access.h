@@ -65,7 +65,7 @@ class Matrix_row_access
    *
    * @param numberOfRows Number of rows to reserve space for.
    */
-  Matrix_row_access(unsigned int numberOfRows) : rows_(new Row_container())
+  Matrix_row_access(ID_index numberOfRows) : rows_(new Row_container())
   {
     if constexpr (!has_removable_rows) {
       rows_->resize(numberOfRows);

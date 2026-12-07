@@ -42,7 +42,7 @@ struct PersistenceMatrixOptions
   using Dimension = unspecified;
   /**
    * @brief Type for the different indexation types and should be able to contain the maximal number of columns
-   * of the matrix during a run. Has to be an integer type.
+   * of the matrix during a run. Has to be an integer type and not strictly wider than `std::size_t`.
    * If unsigned, the maximal value of the type should not be attained during a run.
    */
   using Index = unspecified;

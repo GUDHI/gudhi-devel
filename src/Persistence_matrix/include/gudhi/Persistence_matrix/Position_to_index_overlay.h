@@ -87,7 +87,7 @@ class Position_to_index_overlay
    * (an empty boundary is interpreted as a vertex boundary and not as a non existing simplex).
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead (after creating the
-   * matrix with the @ref Position_to_index_overlay(unsigned int, Column_settings*)
+   * matrix with the @ref Position_to_index_overlay(Index, Column_settings*)
    * constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
@@ -101,7 +101,7 @@ class Position_to_index_overlay
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Position_to_index_overlay(unsigned int numberOfColumns, Column_settings* colSettings);
+  Position_to_index_overlay(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Only available for @ref chainmatrix "chain matrices". Constructs an empty matrix and stores the given
    * comparators.
@@ -151,7 +151,7 @@ class Position_to_index_overlay
    * (an empty boundary is interpreted as a vertex boundary and not as a non existing simplex).
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead
-   * (after creating the matrix with the @ref Position_to_index_overlay(unsigned int, Column_settings*,
+   * (after creating the matrix with the @ref Position_to_index_overlay(Index, Column_settings*,
    * const BirthComparatorFunction&, const DeathComparatorFunction&) constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
@@ -193,7 +193,7 @@ class Position_to_index_overlay
    * columns.
    */
   template <typename BirthComparatorFunction, typename DeathComparatorFunction>
-  Position_to_index_overlay(unsigned int numberOfColumns,
+  Position_to_index_overlay(Index numberOfColumns,
                             Column_settings* colSettings,
                             const BirthComparatorFunction& birthComparator,
                             const DeathComparatorFunction& deathComparator);
@@ -610,7 +610,7 @@ inline Position_to_index_overlay<Underlying_matrix, Master_matrix>::Position_to_
 
 template <class Underlying_matrix, class Master_matrix>
 inline Position_to_index_overlay<Underlying_matrix, Master_matrix>::Position_to_index_overlay(
-    unsigned int numberOfColumns,
+    Index numberOfColumns,
     Column_settings* colSettings)
     : matrix_(numberOfColumns, colSettings), positionToIndex_(numberOfColumns), nextPosition_(0), nextIndex_(0)
 {}
@@ -644,7 +644,7 @@ inline Position_to_index_overlay<Underlying_matrix, Master_matrix>::Position_to_
 template <class Underlying_matrix, class Master_matrix>
 template <typename BirthComparatorFunction, typename DeathComparatorFunction>
 inline Position_to_index_overlay<Underlying_matrix, Master_matrix>::Position_to_index_overlay(
-    unsigned int numberOfColumns,
+    Index numberOfColumns,
     Column_settings* colSettings,
     const BirthComparatorFunction& birthComparator,
     const DeathComparatorFunction& deathComparator)

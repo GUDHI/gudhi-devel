@@ -148,7 +148,7 @@ inline void Base_pairing<Master_matrix>::_reduce()
   auto dim = _matrix()->get_max_dimension();
   std::vector<std::vector<Index> > columnsByDim(dim + 1);
   for (auto& v : columnsByDim) v.reserve(_matrix()->get_number_of_columns());
-  for (unsigned int i = 0; i < _matrix()->get_number_of_columns(); i++) {
+  for (Index i = 0; i < _matrix()->get_number_of_columns(); i++) {
     columnsByDim[dim - _matrix()->get_column_dimension(i)].push_back(i);
   }
 
@@ -212,7 +212,7 @@ inline void Base_pairing<Master_matrix>::_reduce_column_with(Column& toReduce, C
     typename Master_matrix::Element coeff = toAdd.get_pivot_value();
     auto& operators = _matrix()->colSettings_->operators;
     coeff = operators.get_inverse_reduced(coeff);
-    operators.multiply_inplace_reduced(coeff, operators.get_characteristic() - toReduce.get_pivot_value());
+    operators.multiply_inplace_reduced(coeff, operators.get_opposite_reduced(toReduce.get_pivot_value()));
     toReduce.multiply_source_and_add(toAdd, coeff);
   }
 }

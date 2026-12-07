@@ -18,6 +18,7 @@
 #ifndef MASTER_MATRIX_H
 #define MASTER_MATRIX_H
 
+#include <cstddef>
 #include <type_traits>
 #include <vector>
 #include <unordered_map>
@@ -327,7 +328,7 @@ class Matrix
 
   template <typename value_type>
   using Dictionary = std::conditional_t<PersistenceMatrixOptions::has_map_column_container,
-                                        std::unordered_map<unsigned int, value_type>,
+                                        std::unordered_map<Index, value_type>,
                                         std::vector<value_type> >;
 
   static const bool isNonBasic = PersistenceMatrixOptions::has_column_pairings ||
@@ -629,7 +630,7 @@ class Matrix
    * to be consecutive and starting with 0 (an empty boundary is interpreted as a vertex boundary and not as a non
    * existing simplex). All dimensions up to the maximal dimension of interest have to be present. If only a higher
    * dimension is of interest and not everything should be stored, then use the @ref insert_boundary method instead
-   * (after creating the matrix with the @ref Matrix(unsigned int numberOfColumns, Characteristic characteristic)
+   * (after creating the matrix with the @ref Matrix(Index numberOfColumns, Characteristic characteristic)
    * constructor preferably). If the persistence barcode has to be computed from this matrix, the simplices are also
    * assumed to be ordered by appearance order in the filtration. Also, depending of the options, the matrix is
    * eventually reduced on the fly or converted into a chain complex base, so the new matrix is not always identical to
@@ -649,7 +650,7 @@ class Matrix
    * @ref set_characteristic before calling for the first time a method needing it. Ignored if
    * @ref PersistenceMatrixOptions::is_z2 is true.
    */
-  Matrix(unsigned int numberOfColumns, Characteristic characteristic = Field_operators::nullCharacteristic);
+  Matrix(Index numberOfColumns, Characteristic characteristic = Field_operators::nullCharacteristic);
   /**
    * @anchor Matrix_constructor_from_birth_death_comparator
    * @brief Constructs a new empty matrix with the given comparator functions. Only available when those comparators
@@ -728,7 +729,7 @@ class Matrix
    * @ref set_characteristic before calling for the first time a method needing it.
    * Ignored if @ref PersistenceMatrixOptions::is_z2 is true.
    */
-  Matrix(unsigned int numberOfColumns,
+  Matrix(Index numberOfColumns,
          const std::function<bool(Pos_index, Pos_index)>& birthComparator,
          const std::function<bool(Pos_index, Pos_index)>& deathComparator,
          Characteristic characteristic = Field_operators::nullCharacteristic);
@@ -1152,10 +1153,9 @@ class Matrix
    * @param coefficient Value to multiply.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <typename Integer_index>
-  std::enable_if_t<std::is_integral_v<Integer_index> > multiply_target_and_add_to(Integer_index sourceColumnIndex,
-                                                                                  int coefficient,
-                                                                                  Integer_index targetColumnIndex);
+  template <typename Integer_index, typename Integer_coef>
+  std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> > multiply_target_and_add_to(
+      Integer_index sourceColumnIndex, Integer_coef coefficient, Integer_index targetColumnIndex);
   /**
    * @brief Multiplies the target column with the coefficient and then adds the given range of @ref Entry to it.
    * That is: `targetColumn = (targetColumn * coefficient) + sourceColumn`. Only available for
@@ -1170,10 +1170,9 @@ class Matrix
    * @param coefficient Value to multiply.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <class Entry_range>
-  std::enable_if_t<!std::is_integral_v<Entry_range> > multiply_target_and_add_to(const Entry_range& sourceColumn,
-                                                                                 int coefficient,
-                                                                                 Index targetColumnIndex);
+  template <class Entry_range, typename Integer_coef>
+  std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> > multiply_target_and_add_to(
+      const Entry_range& sourceColumn, Integer_coef coefficient, Index targetColumnIndex);
 
   /**
    * @brief Multiplies the source column with the coefficient before adding it to the target column.
@@ -1191,10 +1190,9 @@ class Matrix
    * @param sourceColumnIndex @ref MatIdx index of the column to add.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <typename Integer_index>
-  std::enable_if_t<std::is_integral_v<Integer_index> > multiply_source_and_add_to(int coefficient,
-                                                                                  Integer_index sourceColumnIndex,
-                                                                                  Integer_index targetColumnIndex);
+  template <typename Integer_index, typename Integer_coef>
+  std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> > multiply_source_and_add_to(
+      Integer_coef coefficient, Integer_index sourceColumnIndex, Integer_index targetColumnIndex);
   /**
    * @brief Multiplies the source column with the coefficient before adding it to the target column.
    * That is: `targetColumn += (coefficient * sourceColumn)`. The source column will **not** be modified.
@@ -1209,10 +1207,9 @@ class Matrix
    * @param sourceColumn Source @ref Entry range.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <class Entry_range>
-  std::enable_if_t<!std::is_integral_v<Entry_range> > multiply_source_and_add_to(int coefficient,
-                                                                                 const Entry_range& sourceColumn,
-                                                                                 Index targetColumnIndex);
+  template <class Entry_range, typename Integer_coef>
+  std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> > multiply_source_and_add_to(
+      Integer_coef coefficient, const Entry_range& sourceColumn, Index targetColumnIndex);
 
   /**
    * @brief Zeroes the entry at the given coordinates. Not available for @ref chainmatrix "chain matrices" and for
@@ -1544,7 +1541,8 @@ class Matrix
 
   static constexpr void _assert_options();
 
-  Element _get_value(int coefficient) const;
+  template<typename Integer_coef>
+  Element _get_value(Integer_coef coefficient) const;
 };
 
 template <class PersistenceMatrixOptions>
@@ -1570,7 +1568,7 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Container>& co
 }
 
 template <class PersistenceMatrixOptions>
-inline Matrix<PersistenceMatrixOptions>::Matrix(unsigned int numberOfColumns, Characteristic characteristic)
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns, Characteristic characteristic)
     : colSettings_(new Column_settings(characteristic)), matrix_(numberOfColumns, colSettings_)
 {
   static_assert(PersistenceMatrixOptions::is_of_boundary_type || !PersistenceMatrixOptions::has_vine_update ||
@@ -1609,7 +1607,7 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Boundary_range
 }
 
 template <class PersistenceMatrixOptions>
-inline Matrix<PersistenceMatrixOptions>::Matrix(unsigned int numberOfColumns,
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns,
                                                 const std::function<bool(Pos_index, Pos_index)>& birthComparator,
                                                 const std::function<bool(Pos_index, Pos_index)>& deathComparator,
                                                 Characteristic characteristic)
@@ -1949,21 +1947,21 @@ inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMat
 }
 
 template <class PersistenceMatrixOptions>
-template <typename Integer_index>
-inline std::enable_if_t<std::is_integral_v<Integer_index> >
+template <typename Integer_index, typename Integer_coef>
+inline std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> >
 Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(Integer_index sourceColumnIndex,
-                                                             int coefficient,
+                                                             Integer_coef coefficient,
                                                              Integer_index targetColumnIndex)
 {
   matrix_.multiply_target_and_add_to(sourceColumnIndex, _get_value(coefficient), targetColumnIndex);
 }
 
 template <class PersistenceMatrixOptions>
-template <class Entry_range>
-inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(
-    const Entry_range& sourceColumn,
-    int coefficient,
-    Index targetColumnIndex)
+template <class Entry_range, typename Integer_coef>
+inline std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(const Entry_range& sourceColumn,
+                                                             Integer_coef coefficient,
+                                                             Index targetColumnIndex)
 {
   static_assert(!isNonBasic,
                 "For boundary or chain matrices, only additions with columns inside the matrix is allowed to maintain "
@@ -1973,9 +1971,9 @@ inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMat
 }
 
 template <class PersistenceMatrixOptions>
-template <typename Integer_index>
-inline std::enable_if_t<std::is_integral_v<Integer_index> >
-Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(int coefficient,
+template <typename Integer_index, typename Integer_coef>
+inline std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(Integer_coef coefficient,
                                                              Integer_index sourceColumnIndex,
                                                              Integer_index targetColumnIndex)
 {
@@ -1983,11 +1981,11 @@ Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(int coefficient,
 }
 
 template <class PersistenceMatrixOptions>
-template <class Entry_range>
-inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(
-    int coefficient,
-    const Entry_range& sourceColumn,
-    Index targetColumnIndex)
+template <class Entry_range, typename Integer_coef>
+inline std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(Integer_coef coefficient,
+                                                             const Entry_range& sourceColumn,
+                                                             Index targetColumnIndex)
 {
   static_assert(!isNonBasic,
                 "For boundary or chain matrices, only additions with columns inside the matrix is allowed to maintain "
@@ -2283,8 +2281,9 @@ constexpr void Matrix<PersistenceMatrixOptions>::_assert_options()
 }
 
 template <class PersistenceMatrixOptions>
+template<typename Integer_coef> // "integerness" already verified by calling method
 inline typename Matrix<PersistenceMatrixOptions>::Element Matrix<PersistenceMatrixOptions>::_get_value(
-    int coefficient) const
+    Integer_coef coefficient) const
 {
   return get_coefficient_value(coefficient, get_operator_ptr(colSettings_));
 }

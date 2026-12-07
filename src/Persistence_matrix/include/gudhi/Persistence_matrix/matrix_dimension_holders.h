@@ -19,6 +19,7 @@
 #ifndef PM_MATRIX_DIM_HOLDER_H
 #define PM_MATRIX_DIM_HOLDER_H
 
+#include <cstddef>
 #include <utility>  //std::swap, std::move & std::exchange
 #include <vector>
 
@@ -57,12 +58,15 @@ template <typename Dimension>
 class Matrix_max_dimension_holder
 {
  public:
+  // should be the same than Master_matrix, not factorized for simplification
+  static constexpr Dimension get_null_value() { return -1; }
+
   /**
    * @brief Default constructor. If a dimension is specified, stores it as the maximal value.
    *
    * @param maximalDimension Value of the maximal dimension. Has to be either positive or -1. Default value: -1.
    */
-  Matrix_max_dimension_holder(Dimension maximalDimension = -1) : maxDim_(maximalDimension) {};
+  Matrix_max_dimension_holder(Dimension maximalDimension = get_null_value()) : maxDim_(maximalDimension) {};
   /**
    * @brief Copy constructor.
    *
@@ -75,7 +79,7 @@ class Matrix_max_dimension_holder
    * @param other Matrix to move.
    */
   Matrix_max_dimension_holder(Matrix_max_dimension_holder&& other) noexcept
-      : maxDim_(std::exchange(other.maxDim_, -1)) {};
+      : maxDim_(std::exchange(other.maxDim_, get_null_value())) {};
 
   ~Matrix_max_dimension_holder() = default;
 
@@ -98,7 +102,7 @@ class Matrix_max_dimension_holder
   {
     if (this == &other) return *this;
 
-    maxDim_ = std::exchange(other.maxDim_, -1);
+    maxDim_ = std::exchange(other.maxDim_, get_null_value());
     return *this;
   };
 
@@ -113,10 +117,10 @@ class Matrix_max_dimension_holder
  protected:
   void _update_up(Dimension dimension)
   {
-    if (maxDim_ == -1 || maxDim_ < dimension) maxDim_ = dimension;
+    if (maxDim_ == get_null_value() || maxDim_ < dimension) maxDim_ = dimension;
   };
 
-  void _reset() { maxDim_ = -1; }
+  void _reset() { maxDim_ = get_null_value(); }
 
  private:
   Dimension maxDim_; /**< Current maximal dimension. */
@@ -135,15 +139,19 @@ template <typename Dimension>
 class Matrix_all_dimension_holder
 {
  public:
+  // should be the same than Master_matrix, not factorized for simplification
+  static constexpr Dimension get_null_value() { return -1; }
+
   /**
    * @brief Default constructor. If a dimension is specified, stores it as the maximal value.
    *
    * @param maximalDimension Value of the maximal dimension. Has to be either positive or -1. Default value: -1.
    */
-  Matrix_all_dimension_holder(Dimension maximalDimension = -1)
-      : dimensions_(maximalDimension < 0 ? 0 : maximalDimension + 1, 0), maxDim_(maximalDimension)
+  Matrix_all_dimension_holder(Dimension maximalDimension = get_null_value())
+      : dimensions_(maximalDimension == get_null_value() ? 0 : maximalDimension + 1, 0),
+        maxDim_(maximalDimension)
   {
-    if (maxDim_ != -1) dimensions_[maxDim_] = 1;
+    if (maxDim_ != get_null_value()) dimensions_[maxDim_] = 1;
   };
 
   /**
@@ -158,7 +166,7 @@ class Matrix_all_dimension_holder
    * @param other Matrix to move.
    */
   Matrix_all_dimension_holder(Matrix_all_dimension_holder&& other) noexcept
-      : dimensions_(std::move(other.dimensions_)), maxDim_(std::exchange(other.maxDim_, -1)) {};
+      : dimensions_(std::move(other.dimensions_)), maxDim_(std::exchange(other.maxDim_, get_null_value())) {};
 
   ~Matrix_all_dimension_holder() = default;
 
@@ -182,7 +190,7 @@ class Matrix_all_dimension_holder
     if (this == &other) return *this;
 
     dimensions_ = std::move(other.dimensions_);
-    maxDim_ = std::exchange(other.maxDim_, -1);
+    maxDim_ = std::exchange(other.maxDim_, get_null_value());
     return *this;
   };
 
@@ -196,14 +204,14 @@ class Matrix_all_dimension_holder
   }
 
  protected:
-  void _update_up(unsigned int dimension)
+  void _update_up(Dimension dimension)
   {
-    if (dimensions_.size() <= dimension) dimensions_.resize(dimension + 1, 0);
+    if (dimensions_.size() <= static_cast<std::size_t>(dimension)) dimensions_.resize(dimension + 1, 0);
     ++(dimensions_[dimension]);
     maxDim_ = dimensions_.size() - 1;
   };
 
-  void _update_down(unsigned int dimension)
+  void _update_down(Dimension dimension)
   {
     --(dimensions_[dimension]);  // assumes dimension already exists and is not 0
     while (!dimensions_.empty() && dimensions_.back() == 0) dimensions_.pop_back();
@@ -217,8 +225,8 @@ class Matrix_all_dimension_holder
   }
 
  private:
-  std::vector<unsigned int> dimensions_; /**< Number of cells by dimension. */
-  Dimension maxDim_;                     /**< Current maximal dimension. */
+  std::vector<Dimension> dimensions_; /**< Number of cells by dimension. */
+  Dimension maxDim_;                  /**< Current maximal dimension. */
 };
 
 }  // namespace persistence_matrix

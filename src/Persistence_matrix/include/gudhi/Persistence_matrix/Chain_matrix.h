@@ -121,8 +121,7 @@ class Chain_matrix : public Master_matrix::Matrix_dimension_option,
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead
    * (after creating the matrix with the
-   * @ref Chain_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
-   * constructor preferably).
+   * @ref Chain_matrix(Index numberOfColumns, Column_settings* colSettings) constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
@@ -137,7 +136,7 @@ class Chain_matrix : public Master_matrix::Matrix_dimension_option,
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Chain_matrix(unsigned int numberOfColumns, Column_settings* colSettings);
+  Chain_matrix(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Constructs an empty matrix and stores the given comparators.
    *
@@ -186,7 +185,7 @@ class Chain_matrix : public Master_matrix::Matrix_dimension_option,
    * (an empty boundary is interpreted as a vertex boundary and not as a non existing simplex).
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead
-   * (after creating the matrix with the @ref Chain_matrix(unsigned int, Column_settings*,
+   * (after creating the matrix with the @ref Chain_matrix(Index, Column_settings*,
    * const BirthComparatorFunction&, const DeathComparatorFunction&) constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
@@ -227,7 +226,7 @@ class Chain_matrix : public Master_matrix::Matrix_dimension_option,
    * columns.
    */
   template <typename BirthComparatorFunction, typename DeathComparatorFunction>
-  Chain_matrix(unsigned int numberOfColumns,
+  Chain_matrix(Index numberOfColumns,
                Column_settings* colSettings,
                const BirthComparatorFunction& birthComparator,
                const DeathComparatorFunction& deathComparator);
@@ -587,7 +586,7 @@ class Chain_matrix : public Master_matrix::Matrix_dimension_option,
   void _update_largest_death_in_F(const std::vector<Entry_representative>& chainsInF);
   void _insert_chain(const Tmp_column& column, Dimension dimension);
   void _insert_chain(const Tmp_column& column, Dimension dimension, Index pair);
-  void _add_to(const Column& column, Tmp_column& set, unsigned int coef);
+  void _add_to(const Column& column, Tmp_column& set, Field_element coef);
   template <typename F>
   void _add_to(Column& target, F&& addition);
   void _remove_last(Index lastIndex);
@@ -641,7 +640,7 @@ inline Chain_matrix<Master_matrix>::Chain_matrix(const std::vector<Boundary_rang
 }
 
 template <class Master_matrix>
-inline Chain_matrix<Master_matrix>::Chain_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
+inline Chain_matrix<Master_matrix>::Chain_matrix(Index numberOfColumns, Column_settings* colSettings)
     : Dim_opt(Master_matrix::template get_null_value<Dimension>()),
       Pair_opt(),
       Swap_opt(),
@@ -705,7 +704,7 @@ inline Chain_matrix<Master_matrix>::Chain_matrix(const std::vector<Boundary_rang
 
 template <class Master_matrix>
 template <typename BirthComparatorFunction, typename DeathComparatorFunction>
-inline Chain_matrix<Master_matrix>::Chain_matrix(unsigned int numberOfColumns,
+inline Chain_matrix<Master_matrix>::Chain_matrix(Index numberOfColumns,
                                                  Column_settings* colSettings,
                                                  const BirthComparatorFunction& birthComparator,
                                                  const DeathComparatorFunction& deathComparator)
@@ -1213,7 +1212,7 @@ inline void Chain_matrix<Master_matrix>::_reduce_by_G(Tmp_column& column,
     Field_element coef = col.get_pivot_value();
     auto& operators = colSettings_->operators;
     coef = operators.get_inverse_reduced(coef);
-    operators.multiply_inplace_reduced(coef, operators.get_characteristic() - column.rbegin()->second);
+    operators.multiply_inplace_reduced(coef, operators.get_opposite_reduced(column.rbegin()->second));
 
     _add_to(col, column, coef);                                  // Reduce with the column col_g
     chainsInH.emplace_back(col.get_paired_chain_index(), coef);  // keep the col_h with which col_g is paired
@@ -1233,10 +1232,10 @@ inline void Chain_matrix<Master_matrix>::_reduce_by_F(Tmp_column& column,
     Field_element coef = col.get_pivot_value();
     auto& operators = colSettings_->operators;
     coef = operators.get_inverse_reduced(coef);
-    operators.multiply_inplace_reduced(coef, operators.get_characteristic() - column.rbegin()->second);
+    operators.multiply_inplace_reduced(coef, operators.get_opposite_reduced(column.rbegin()->second));
 
     _add_to(col, column, coef);  // Reduce with the column col_g
-    chainsInF.emplace_back(currentIndex, operators.get_characteristic() - coef);
+    chainsInF.emplace_back(currentIndex, operators.get_opposite_reduced(coef));
   }
 }
 
@@ -1303,7 +1302,7 @@ inline void Chain_matrix<Master_matrix>::_insert_chain(const Tmp_column& column,
 template <class Master_matrix>
 inline void Chain_matrix<Master_matrix>::_add_to(const Column& column,
                                                  Tmp_column& set,
-                                                 [[maybe_unused]] unsigned int coef)
+                                                 [[maybe_unused]] Field_element coef)
 {
   if constexpr (Master_matrix::Option_list::is_z2) {
     std::pair<typename std::set<Index>::iterator, bool> res_insert;

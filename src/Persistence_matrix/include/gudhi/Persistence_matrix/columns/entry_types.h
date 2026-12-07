@@ -306,7 +306,7 @@ template <class Master_matrix>
 struct std::hash<Gudhi::persistence_matrix::Entry<Master_matrix> > {
   std::size_t operator()(const Gudhi::persistence_matrix::Entry<Master_matrix>& entry) const
   {
-    return std::hash<unsigned int>()(entry.get_row_index());
+    return std::hash<typename Master_matrix::ID_index>()(entry.get_row_index());
   }
 };
 

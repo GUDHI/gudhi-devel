@@ -120,8 +120,8 @@ class Multi_field_operators_with_small_characteristics {
                                                      : static_cast<std::uint64_t>(std::numeric_limits<Element>::max());
     std::vector<Element> primes;
     std::uint64_t product = 1;
-    for (long long int i = minimum; i <= maximum; ++i) {
-      if (Gudhi::is_prime(static_cast<int>(i))) {
+    for (int i = minimum; i <= maximum; ++i) {
+      if (Gudhi::is_prime(i)) {
         if (static_cast<std::uint64_t>(i) > limit / product)  // product * i > limit
           throw std::invalid_argument(
               "The product of the characteristics in the given interval does not fit into "
