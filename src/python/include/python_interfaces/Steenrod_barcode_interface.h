@@ -131,8 +131,9 @@ class Steenrod_barcode_interface {
 
       Simplex verts;
       for (auto v : stptr_->simplex_vertex_range(sh)) verts.push_back(static_cast<Index>(v));
-      // Gudhi returns vertices in decreasing order; we need them sorted ascending.
-      std::sort(verts.begin(), verts.end());
+      // The simplex tree lists the vertices in strictly decreasing order;
+      // the Steenrod headers need them ascending.
+      std::reverse(verts.begin(), verts.end());
 
       fbd[dim].idxs.push_back(abs_idx);
       fbd[dim].tups.push_back(std::move(verts));

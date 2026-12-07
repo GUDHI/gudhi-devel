@@ -59,7 +59,9 @@ namespace steenrod_persistence {
   ``compute_persistence`` is required.
 
   <b>C++.</b> Pass a \ref Filtration_by_dim directly to \ref barcodes to obtain
-  a \ref Barcodes_result. There is no C++ method on \c Simplex_tree — this
+  a \ref Barcodes_result. To compute several Sq\f$^k\f$ of one filtration,
+  construct a \ref Steenrod_persistence, which performs stages 1 and 2 once,
+  and call \ref Steenrod_persistence::steenrod_barcode for each \f$k\f$. There is no C++ method on \c Simplex_tree — this
   follows the same convention as \c Persistent_cohomology, which is also
   invoked through a separate algorithm class rather than a simplex tree method.
 

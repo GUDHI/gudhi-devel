@@ -12,6 +12,7 @@
 #define STEENROD_COCYCLES_H_
 
 #include <algorithm>
+#include <cstddef>
 #include <numeric>
 #include <unordered_set>
 #include <utility>

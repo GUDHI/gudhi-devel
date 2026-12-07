@@ -98,11 +98,11 @@ inline std::vector<Simplex> drop_elements(const Simplex& spx) {
  *
  * @param[in,out] coboundary     Matrix ``D`` on entry, reduced matrix ``R`` on exit.
  * @param[in,out] triangular     Triangular matrix ``V``, updated in place.
- * @param[in,out] pivots_lookup  ``pivots_lookup[row] = col`` — column owning
+ * @param[in,out] pivots_lookup  ``pivots_lookup[row] = col``: column owning
  *                               this row as its pivot, or ``-1``. Indexed by
  *                               relative row in the *next* dimension.
  * @return Relative indices (in the next dimension) that were claimed as
- *         pivots — these will be cleared in the next-dimension coboundary.
+ *         pivots; these will be cleared in the next-dimension coboundary.
  */
 inline std::vector<Index> twist_reduction(Matrix& coboundary,
                                           Matrix& triangular,
@@ -137,7 +137,7 @@ struct Single_dim_reduction {
   Spx_to_idx spx2idx;
   Matrix reduced;
   Matrix triangular;
-  std::vector<Index> rel_idxs_to_clear;   /**< Pivot rows — to clear in next dim. */
+  std::vector<Index> rel_idxs_to_clear;   /**< Pivot rows, to clear in next dim. */
   std::vector<Index> pivots_lookup;       /**< Needed by \ref fix_triangular_after_clearing. */
 };
 
@@ -213,7 +213,7 @@ inline Single_dim_reduction reduce_single_dim(const std::vector<Index>& idxs_dim
  *
  * \ingroup steenrod_persistence
  *
- * See \cite Chen11persistenthomology §3.2. For each column cleared in the current
+ * See \cite Chen11persistenthomology, Section 3.2. For each column cleared in the current
  * dimension, sets
  * ``triangular[rel_idx] = reduced_prev[pivots_lookup_prev[rel_idx]]``.
  */

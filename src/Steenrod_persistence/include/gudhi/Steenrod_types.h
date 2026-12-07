@@ -21,13 +21,13 @@ namespace steenrod_persistence {
 
 /** \brief Index type used throughout the module.
  *
- * ``int32_t`` suffices for any realistic filtered complex: simplex indices
+ * ``std::int32_t`` suffices for any realistic filtered complex: simplex indices
  * never exceed 2B, and the 32-bit width improves cache utilisation in the
  * inner reduction loops compared to a 64-bit alternative.
  *
  * \ingroup steenrod_persistence
  */
-using Index = int32_t;
+using Index = std::int32_t;
 
 /** \brief A column of the boundary/coboundary matrix.
  *

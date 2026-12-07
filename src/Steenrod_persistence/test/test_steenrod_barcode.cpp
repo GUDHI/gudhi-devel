@@ -9,7 +9,10 @@
  */
 
 #include <algorithm>
+#include <cstddef>
 #include <set>
+#include <stdexcept>
+#include <utility>
 #include <vector>
 
 #define BOOST_TEST_DYN_LINK
@@ -17,6 +20,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include <gudhi/Steenrod_barcode.h>
+#include <gudhi/Steenrod_barcode_values.h>
 
 using namespace Gudhi::steenrod_persistence;
 
@@ -32,7 +36,27 @@ BOOST_AUTO_TEST_CASE(pivot_basic) {
   BOOST_CHECK_EQUAL(pivot(Column{3, 7, 9}), 3);
 }
 
-// Build a Filtration_by_dim from a list of top simplices — closes the complex
+// Build a Filtration_by_dim from the simplices of a complex (each sorted, no
+// duplicates): they enter by dimension, then in lexicographic order, the
+// simplest filtration that closes downward correctly.
+static Filtration_by_dim make_dim_lex_filtration(std::vector<Simplex> simplices) {
+  std::sort(simplices.begin(), simplices.end(), [](const Simplex& a, const Simplex& b) {
+    if (a.size() != b.size()) return a.size() < b.size();
+    return a < b;
+  });
+
+  // Bucket by dimension with absolute indices in insertion order.
+  Filtration_by_dim fbd;
+  for (std::size_t i = 0; i < simplices.size(); ++i) {
+    const int dim = static_cast<int>(simplices[i].size()) - 1;
+    while (static_cast<int>(fbd.size()) <= dim) fbd.emplace_back();
+    fbd[dim].idxs.push_back(static_cast<Index>(i));
+    fbd[dim].tups.push_back(std::move(simplices[i]));
+  }
+  return fbd;
+}
+
+// Build a Filtration_by_dim from a list of top simplices: closes the complex
 // by taking all subsets and assigns filtration values in insertion order.
 static Filtration_by_dim make_filtration_from_top(const std::vector<Simplex>& top) {
   // 1. Close the complex: collect every subset of every top simplex.
@@ -49,23 +73,8 @@ static Filtration_by_dim make_filtration_from_top(const std::vector<Simplex>& to
     }
   }
 
-  // 2. Sort simplices by (dim, lexicographic) — dim-first ordering is the
-  //    simplest filtration that closes downward correctly.
-  std::vector<Simplex> sorted(all_simplices.begin(), all_simplices.end());
-  std::sort(sorted.begin(), sorted.end(), [](const Simplex& a, const Simplex& b) {
-    if (a.size() != b.size()) return a.size() < b.size();
-    return a < b;
-  });
-
-  // 3. Bucket by dimension with absolute indices in insertion order.
-  Filtration_by_dim fbd;
-  for (std::size_t i = 0; i < sorted.size(); ++i) {
-    const int dim = static_cast<int>(sorted[i].size()) - 1;
-    while (static_cast<int>(fbd.size()) <= dim) fbd.emplace_back();
-    fbd[dim].idxs.push_back(static_cast<Index>(i));
-    fbd[dim].tups.push_back(sorted[i]);
-  }
-  return fbd;
+  // 2. Order them by (dim, lexicographic).
+  return make_dim_lex_filtration(std::vector<Simplex>(all_simplices.begin(), all_simplices.end()));
 }
 
 // Minimal triangulation of the real projective plane RP^2 (6 vertices,
@@ -79,8 +88,8 @@ BOOST_AUTO_TEST_CASE(rp2_steenrod_sq1_essential) {
 
   const auto result = barcodes(/*k=*/1, fbd);
 
-  // Ordinary barcode sanity: RP^2 over F_2 is acyclic-free —
-  // H^0 = F_2, H^1 = F_2, H^2 = F_2 — so three essential bars total.
+  // Ordinary barcode sanity: RP^2 has H^0 = H^1 = H^2 = F_2 over F_2,
+  // so three essential bars in total.
   int essential = 0;
   for (const auto& bars_dim : result.ordinary) {
     for (const auto& bar : bars_dim) {
@@ -228,4 +237,208 @@ BOOST_AUTO_TEST_CASE(cone_cp2_sq2_finite_bar) {
   for (const Bar& bar : result.steenrod[5]) (bar[0] == -1 ? essential : finite)++;
   BOOST_CHECK_EQUAL(finite, 1);
   BOOST_CHECK_EQUAL(essential, 0);
+}
+
+// Number of essential and of finite bars in one degree.
+static std::pair<int, int> count_bars(const Barcode& bars) {
+  int essential = 0, finite = 0;
+  for (const Bar& bar : bars) (bar[0] == -1 ? essential : finite)++;
+  return {essential, finite};
+}
+
+// Triangulation of the real projective space RP^n with 2^(n+1) - 1 vertices.
+//
+// The barycentric subdivision of the boundary of the (n+1)-simplex is an
+// n-sphere whose vertices are the non-empty proper subsets of {0, ..., n+1}
+// and whose simplices are the chains of such subsets. Complementation is a
+// free simplicial involution on it, the antipodal map. No vertex is joined by
+// an edge path of length less than 3 to its complement (a set comparable to
+// both S and its complement would be empty or everything), so the quotient
+// is a simplicial complex: its vertices are the pairs {S, complement of S},
+// numbered here by the smaller of the two bit masks, and its simplices are
+// the images of the chains.
+static Filtration_by_dim make_projective_space_filtration(int n) {
+  const int m = n + 2;                  // size of the ground set
+  const Index full = (Index{1} << m) - 1;
+
+  // Depth-first enumeration of the chains S_1 < S_2 < ... of non-empty proper
+  // subsets; ``chain`` holds the vertices of the quotient met so far.
+  std::vector<Simplex> simplices;
+  Simplex chain;
+  auto extend = [&](auto&& self, Index last) -> void {
+    for (Index next = last + 1; next < full; ++next) {
+      if ((next & last) != last) continue;   // not a superset of the last one
+      chain.push_back(std::min(next, full ^ next));
+      Simplex simplex = chain;
+      std::sort(simplex.begin(), simplex.end());
+      simplices.push_back(std::move(simplex));
+      self(self, next);
+      chain.pop_back();
+    }
+  };
+  extend(extend, 0);
+
+  // A chain and its image under complementation give the same simplex.
+  std::sort(simplices.begin(), simplices.end());
+  simplices.erase(std::unique(simplices.begin(), simplices.end()), simplices.end());
+  return make_dim_lex_filtration(std::move(simplices));
+}
+
+// Sq^3 on RP^6. The mod 2 cohomology ring of RP^6 is F_2[x]/(x^7) with x in
+// degree 1, and Sq^k x^j = binomial(j, k) x^(j+k). For k = 3 the coefficient
+// binomial(j, 3) is odd for j = 3 (and j = 7, out of range), so the only
+// non-zero value is Sq^3 x^3 = x^6: the cup square of the class of degree 3.
+// With every simplex at its own filtration index, x^3 and x^6 are essential
+// classes, hence the Sq^3 barcode is a single essential bar, in degree 6.
+BOOST_AUTO_TEST_CASE(rp6_sq3_single_essential_bar) {
+  const auto fbd = make_projective_space_filtration(6);
+  BOOST_REQUIRE_EQUAL(static_cast<int>(fbd.size()), 7);
+  BOOST_CHECK_EQUAL(static_cast<int>(fbd[0].idxs.size()), 127);
+  BOOST_CHECK_EQUAL(static_cast<int>(fbd[6].idxs.size()), 20160);   // 8! / 2
+
+  const auto result = barcodes(/*k=*/3, fbd);
+
+  // H^d(RP^6; F_2) = F_2 for d = 0, ..., 6.
+  BOOST_REQUIRE_EQUAL(static_cast<int>(result.ordinary.size()), 7);
+  for (int d = 0; d <= 6; ++d) BOOST_CHECK_EQUAL(count_bars(result.ordinary[d]).first, 1);
+
+  BOOST_REQUIRE_EQUAL(static_cast<int>(result.steenrod.size()), 7);
+  for (int d = 0; d <= 5; ++d) BOOST_CHECK(result.steenrod[d].empty());
+  BOOST_CHECK_EQUAL(count_bars(result.steenrod[6]).first, 1);
+  BOOST_CHECK_EQUAL(count_bars(result.steenrod[6]).second, 0);
+}
+
+// The same formula on RP^4, for every k: Sq^1 x = x^2, Sq^1 x^3 = x^4 and
+// Sq^2 x^2 = x^4 are the only non-zero values.
+BOOST_AUTO_TEST_CASE(rp4_steenrod_squares) {
+  const auto fbd = make_projective_space_filtration(4);
+  const std::vector<std::vector<int>> expected = {
+      /*k=1*/ {0, 0, 1, 0, 1}, /*k=2*/ {0, 0, 0, 0, 1}, /*k=3*/ {0, 0, 0, 0, 0}, /*k=4*/ {0, 0, 0, 0, 0}};
+  for (int k = 1; k <= 4; ++k) {
+    const auto result = barcodes(k, fbd);
+    BOOST_REQUIRE_EQUAL(static_cast<int>(result.steenrod.size()), 5);
+    for (int d = 0; d <= 4; ++d) {
+      BOOST_CHECK_EQUAL(count_bars(result.steenrod[d]).first, expected[k - 1][d]);
+      BOOST_CHECK_EQUAL(count_bars(result.steenrod[d]).second, 0);
+    }
+  }
+}
+
+// A k above the top dimension gives an empty Steenrod barcode with one entry
+// per dimension of the complex, however large k is, and leaves the ordinary
+// barcode as it is.
+BOOST_AUTO_TEST_CASE(k_above_top_dimension) {
+  const auto fbd = make_filtration_from_top(rp2_top);
+  const auto reference = barcodes(/*k=*/1, fbd);
+  for (int k : {3, 4, 1000000000}) {
+    const auto result = barcodes(k, fbd);
+    BOOST_CHECK(result.ordinary == reference.ordinary);
+    BOOST_REQUIRE_EQUAL(static_cast<int>(result.steenrod.size()), 3);
+    for (const Barcode& bars : result.steenrod) BOOST_CHECK(bars.empty());
+  }
+
+  std::vector<double> values;
+  for (const auto& slot : fbd) values.resize(values.size() + slot.idxs.size());
+  for (std::size_t i = 0; i < values.size(); ++i) values[i] = static_cast<double>(i);
+  const auto in_values = barcode_values(/*k=*/1000000000, fbd, values);
+  BOOST_REQUIRE_EQUAL(static_cast<int>(in_values.steenrod.finite.size()), 3);
+  BOOST_REQUIRE_EQUAL(static_cast<int>(in_values.steenrod.infinite.size()), 3);
+  for (int d = 0; d < 3; ++d) {
+    BOOST_CHECK(in_values.steenrod.finite[d].empty());
+    BOOST_CHECK(in_values.steenrod.infinite[d].empty());
+  }
+}
+
+// The functions of Steenrod_barcode_values.h reject a negative k in every
+// build type (barcodes() itself only checks it in debug mode).
+BOOST_AUTO_TEST_CASE(negative_k_through_values_header) {
+  const auto fbd = make_filtration_from_top(rp2_top);
+  std::vector<double> values;
+  for (const auto& slot : fbd) values.resize(values.size() + slot.idxs.size(), 0.);
+  BOOST_CHECK_THROW(barcode_values(/*k=*/-1, fbd, values), std::invalid_argument);
+  BOOST_CHECK_THROW(barcode_values_absolute(/*k=*/-1, fbd, values), std::invalid_argument);
+  BOOST_CHECK_THROW(barcodes_capped(/*k=*/-1, fbd, values, /*n_jobs=*/1, /*max_dim=*/-1), std::invalid_argument);
+}
+
+// Filtration values that put several consecutive simplices at the same value,
+// so that zero-length bars exist and are discarded.
+static std::vector<double> make_coarse_values(const Filtration_by_dim& fbd) {
+  std::size_t n = 0;
+  for (const auto& slot : fbd) n += slot.idxs.size();
+  std::vector<double> values(n);
+  for (std::size_t i = 0; i < n; ++i) values[i] = static_cast<double>(i / 3);
+  return values;
+}
+
+// One Steenrod_persistence object, asked for several k, must return what
+// independent calls of barcodes() return: the reduction it keeps is not
+// altered by a call. Checked without and with filtration values, on the whole
+// filtration and with the reduction capped, and after a move of the object.
+BOOST_AUTO_TEST_CASE(class_matches_wrapper_and_is_reusable) {
+  const std::vector<Filtration_by_dim> filtrations = {
+      make_filtration_from_top(rp2_top), make_cone_filtration(rp2_top, 7), make_filtration_from_top(cp2_top),
+      make_cone_filtration(cp2_top, 10)};
+  int n_bars = 0;
+  for (const Filtration_by_dim& fbd : filtrations) {
+    const std::vector<double> values = make_coarse_values(fbd);
+    for (int maxdim : {-1, 2}) {
+      Steenrod_persistence by_index(fbd, maxdim);
+      Steenrod_persistence by_value(fbd, values, maxdim);
+      // Twice over the range of k, the second time in reverse order.
+      for (int k : {0, 1, 2, 3, 7, 3, 2, 1, 0}) {
+        const auto ref_index = barcodes(k, fbd, nullptr, /*n_jobs=*/-1, maxdim);
+        BOOST_CHECK(by_index.ordinary_barcode() == ref_index.ordinary);
+        BOOST_CHECK(by_index.steenrod_barcode(k) == ref_index.steenrod);
+        BOOST_CHECK_EQUAL(by_index.num_dimensions(), static_cast<int>(ref_index.ordinary.size()));
+
+        const auto ref_value = barcodes(k, fbd, &values, /*n_jobs=*/1, maxdim);
+        BOOST_CHECK(by_value.ordinary_barcode() == ref_value.ordinary);
+        BOOST_CHECK(by_value.steenrod_barcode(k, /*n_jobs=*/1) == ref_value.steenrod);
+
+        if (k > 0) {
+          for (const Barcode& bars : ref_index.steenrod) n_bars += static_cast<int>(bars.size());
+        }
+      }
+
+      Steenrod_persistence moved(std::move(by_value));
+      const auto ref = barcodes(/*k=*/2, fbd, &values, /*n_jobs=*/-1, maxdim);
+      BOOST_CHECK(moved.steenrod_barcode(2) == ref.steenrod);
+      BOOST_CHECK(std::move(moved).ordinary_barcode() == ref.ordinary);
+    }
+  }
+  // The comparison is not between empty barcodes.
+  BOOST_CHECK_GT(n_bars, 0);
+}
+
+// Two Steenrod squares of RP^6 from one reduction, against
+// Sq^k x^j = binomial(j, k) x^(j+k): Sq^2 is non-zero on x^2 and x^3 only
+// (binomial(2, 2) = 1, binomial(3, 2) = 3, binomial(4, 2) = 6), and Sq^3 on
+// x^3 only.
+BOOST_AUTO_TEST_CASE(class_two_squares_from_one_reduction) {
+  const Steenrod_persistence persistence(make_projective_space_filtration(6));
+  BOOST_REQUIRE_EQUAL(persistence.num_dimensions(), 7);
+
+  const std::vector<int> expected_sq2 = {0, 0, 0, 0, 1, 1, 0};
+  const std::vector<int> expected_sq3 = {0, 0, 0, 0, 0, 0, 1};
+  const BarcodeByDim sq2 = persistence.steenrod_barcode(2);
+  const BarcodeByDim sq3 = persistence.steenrod_barcode(3);
+  BOOST_REQUIRE_EQUAL(static_cast<int>(sq2.size()), 7);
+  BOOST_REQUIRE_EQUAL(static_cast<int>(sq3.size()), 7);
+  for (int d = 0; d <= 6; ++d) {
+    BOOST_CHECK_EQUAL(count_bars(sq2[d]).first, expected_sq2[d]);
+    BOOST_CHECK_EQUAL(count_bars(sq2[d]).second, 0);
+    BOOST_CHECK_EQUAL(count_bars(sq3[d]).first, expected_sq3[d]);
+    BOOST_CHECK_EQUAL(count_bars(sq3[d]).second, 0);
+  }
+  // Asking again gives the same bars.
+  BOOST_CHECK(persistence.steenrod_barcode(2) == sq2);
+}
+
+// An empty filtration gives empty barcodes for every k.
+BOOST_AUTO_TEST_CASE(class_empty_filtration) {
+  const Steenrod_persistence persistence(Filtration_by_dim{});
+  BOOST_CHECK_EQUAL(persistence.num_dimensions(), 0);
+  BOOST_CHECK(persistence.ordinary_barcode().empty());
+  BOOST_CHECK(persistence.steenrod_barcode(0).empty());
+  BOOST_CHECK(persistence.steenrod_barcode(2).empty());
 }

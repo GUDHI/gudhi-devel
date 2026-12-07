@@ -32,7 +32,7 @@ namespace steenrod_persistence {
  * In the relative-cohomology convention (the default):
  *   - ``finite[d]`` holds the pairs ``(a_p, a_{q+1})`` with
  *     ``a_p < a_{q+1}``, encoding the interval ``[a_p, a_{q+1})`` of
- *     \cite lupo2022persistencesteenrod §2.4;
+ *     \cite lupo2022persistencesteenrod, Section 2.4;
  *   - ``infinite[d]`` holds the single finite endpoint ``a`` of each
  *     essential bar, whose interval is ``[-inf, a)``.
  *
@@ -106,7 +106,7 @@ inline void truncate(Barcode_values& values, int max_dim) {
   values.infinite.resize(keep);
 }
 
-/** \brief Apply the relative → absolute dimension shift and truncate to
+/** \brief Apply the relative-to-absolute dimension shift and truncate to
  * absolute dimensions ``[0, eff_max]``.
  * \ingroup steenrod_persistence
  *
@@ -186,7 +186,7 @@ inline Barcode_values_result barcode_values(int k,
   out.steenrod = to_values(result.steenrod, filtration_values);
 
   // The reduction was capped at ``max_dim + 1``, so dimension ``max_dim + 1``
-  // may carry over-reported essentials — its R-column was never built.  Drop
+  // may carry over-reported essentials: its R-column was never built.  Drop
   // everything above ``max_dim``; the bars that remain are identical to
   // those of a full reduction.
   if (max_dim >= 0) {
@@ -203,7 +203,7 @@ inline Barcode_values_result barcode_values(int k,
  * The conversion from the relative output is purely structural (see
  * \ref to_absolute).  It is well-defined only when the relative ordinary
  * barcode has no essential bars at degrees ``[1, max_dim]`` (the duality
- * condition; see \cite lupo2022persistencesteenrod §3.3).
+ * condition; see \cite lupo2022persistencesteenrod, Section 3.3).
  * ``problematic_dims`` lists the degrees that violate the condition.
  * Degree 0 is excluded: essential bars in degree 0 (connected components)
  * cannot affect any absolute Sq^k bar with ``k >= 1``.

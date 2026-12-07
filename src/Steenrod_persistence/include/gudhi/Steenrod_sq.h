@@ -34,8 +34,8 @@ namespace steenrod_persistence {
  *
  * ``Steenrod_matrix[d][j]`` is a sorted column of relative (dim-``d``) indices
  * representing Sq^k applied to the ``j``-th cohomology representative in
- * degree ``d-k``. Indices ``0..k-1`` are empty padding (Sq^k has no source
- * in those degrees).
+ * degree ``d-k``. There is one entry per dimension of the complex; entries
+ * ``0..k-1`` are empty padding (Sq^k has no source in those degrees).
  */
 using Steenrod_matrix = std::vector<Matrix>;
 
@@ -43,7 +43,7 @@ using Steenrod_matrix = std::vector<Matrix>;
  * \ingroup steenrod_persistence
  *
  * Preconditions (guaranteed by the caller):
- *   - ``a``, ``b``, ``u`` are sorted and ``u`` equals ``sorted(a ∪ b)``.
+ *   - ``a``, ``b``, ``u`` are sorted and ``u`` equals the sorted union of ``a`` and ``b``.
  *   - ``|u| == dim + k + 1`` (caller already checked).
  *   - ``u`` exists in the target dimension's simplex-index map (caller checked).
  */
@@ -169,6 +169,10 @@ inline Matrix populate_steenrod_matrix_single_dim(const std::vector<CohoRep>& co
 
 /** \brief Compute the Sq^k Steenrod matrices across all dimensions.
  * \ingroup steenrod_persistence
+ *
+ * The result has one entry per dimension of ``coho_reps``. When ``k``
+ * exceeds the top dimension every entry is empty: Sq^k then vanishes for
+ * degree reasons, and nothing of size ``k`` is allocated.
  */
 inline Steenrod_matrix compute_steenrod_matrix(int k,
                                                const std::vector<std::vector<CohoRep>>& coho_reps,
@@ -176,7 +180,8 @@ inline Steenrod_matrix compute_steenrod_matrix(int k,
                                                const std::vector<Spx_to_idx>& spx2idx,
                                                int n_jobs = -1) {
   const int n_dims = static_cast<int>(coho_reps.size());
-  Steenrod_matrix st_matrix(k);  // k empty padding matrices
+  // Empty padding in degrees below k (in every degree when k > top dimension).
+  Steenrod_matrix st_matrix(std::min(k, n_dims));
 
   for (int dim = 0; dim < n_dims - k; ++dim) {
     const int dim_plus_k = dim + k;

@@ -124,7 +124,7 @@ class Dense_column {
  * on dense Steenrod columns before falling back to the sparse routine.
  * \ingroup steenrod_persistence
  */
-constexpr std::size_t default_dense_budget_bytes = std::size_t{1} << 30;
+inline constexpr std::size_t default_dense_budget_bytes = std::size_t{1} << 30;
 
 /** \brief Sparse-column reference implementation of \ref steenrod_barcode_single_dim.
  * \ingroup steenrod_persistence
@@ -132,24 +132,26 @@ constexpr std::size_t default_dense_budget_bytes = std::size_t{1} << 30;
  * Same algorithm and same result as \ref steenrod_barcode_single_dim, with
  * every column stored as a sorted ``std::vector``. Used as the fallback when
  * the dense representation would exceed its memory budget, and as the oracle
- * in the unit tests. Both input matrices are mutated in place.
+ * in the unit tests. The Steenrod columns are reduced in place; the R columns
+ * are only read.
  */
 inline Barcode steenrod_barcode_single_dim_sparse(Matrix& steenrod_matrix_dim,
                                                   int n_idxs_dim,
                                                   const std::vector<Index>& idxs_prev_dim,
-                                                  Matrix& reduced_prev_dim,
+                                                  const Matrix& reduced_prev_dim,
                                                   const std::vector<Index>& births_dim_minus_k) {
-  const int n_cols_red = reduced_prev_dim.size();
-  const int n_cols_st = steenrod_matrix_dim.size();
-  const int n_births = births_dim_minus_k.size();
+  const int n_cols_red = static_cast<int>(reduced_prev_dim.size());
+  const int n_cols_st = static_cast<int>(steenrod_matrix_dim.size());
+  const int n_births = static_cast<int>(births_dim_minus_k.size());
 
   // Logical "augmented" view = [reduced_prev_dim | steenrod_matrix_dim], with
   // no copy: column ``i`` lives in ``reduced_prev_dim`` for i < n_cols_red and
-  // in ``steenrod_matrix_dim`` for i >= n_cols_red.  All mutating accesses go
-  // through this accessor.
-  auto col = [&](int i) -> Column& {
+  // in ``steenrod_matrix_dim`` for i >= n_cols_red.  Only the Steenrod
+  // columns are ever modified.
+  auto col = [&](int i) -> const Column& {
     return i < n_cols_red ? reduced_prev_dim[i] : steenrod_matrix_dim[i - n_cols_red];
   };
+  auto st_col = [&](int i) -> Column& { return steenrod_matrix_dim[i - n_cols_red]; };
 
   std::vector<int> pivots_lookup(n_idxs_dim, -1);
   std::vector<bool> alive(n_cols_st, true);
@@ -202,7 +204,7 @@ inline Barcode steenrod_barcode_single_dim_sparse(Matrix& steenrod_matrix_dim,
         int pc = (highest_one >= 0) ? pivots_lookup[highest_one] : -1;
 
         while (highest_one >= 0 && pc >= 0) {
-          symm_diff_inplace(col(ii), col(pc));
+          symm_diff_inplace(st_col(ii), col(pc));
           highest_one = col(ii).empty() ? -1 : col(ii).front();
           pc = (highest_one >= 0) ? pivots_lookup[highest_one] : -1;
         }
@@ -242,7 +244,7 @@ inline Barcode steenrod_barcode_single_dim_sparse(Matrix& steenrod_matrix_dim,
  * ``reduced_prev_dim`` and ``steenrod_matrix_dim``. Process (dim-1)-simplices
  * in reverse filtration order, registering their R-column pivots permanently.
  * After each (dim-1)-simplex, reduce any newly unlocked Steenrod column (those
- * with birth ≤ the current absolute index) against the permanent pivots.
+ * with birth <= the current absolute index) against the permanent pivots.
  * A column that reduces to zero records a finite bar; surviving columns yield
  * essential bars.
  *
@@ -259,11 +261,7 @@ inline Barcode steenrod_barcode_single_dim_sparse(Matrix& steenrod_matrix_dim,
  *                                      returns.
  * @param[in] n_idxs_dim            Number of dim-simplices.
  * @param[in] idxs_prev_dim         Absolute indices of (dim-1)-simplices, sorted.
- * @param[in,out] reduced_prev_dim  R-matrix columns from dimension ``dim-1``.
- *                                  May be mutated in place (sparse fallback);
- *                                  the only prior consumer
- *                                  (``compute_barcode_and_coho_reps``) has
- *                                  already finished by this point.
+ * @param[in] reduced_prev_dim      R-matrix columns from dimension ``dim-1``.
  * @param[in] births_dim_minus_k    Birth indices of (dim-k)-classes, decreasing.
  * @param[in] dense_budget_bytes    Memory cap for the dense Steenrod columns.
  * @return Barcode of finite + essential bars. ``death == -1`` marks essentials.
@@ -271,12 +269,12 @@ inline Barcode steenrod_barcode_single_dim_sparse(Matrix& steenrod_matrix_dim,
 inline Barcode steenrod_barcode_single_dim(Matrix& steenrod_matrix_dim,
                                            int n_idxs_dim,
                                            const std::vector<Index>& idxs_prev_dim,
-                                           Matrix& reduced_prev_dim,
+                                           const Matrix& reduced_prev_dim,
                                            const std::vector<Index>& births_dim_minus_k,
                                            std::size_t dense_budget_bytes = default_dense_budget_bytes) {
-  const int n_cols_red = reduced_prev_dim.size();
-  const int n_cols_st = steenrod_matrix_dim.size();
-  const int n_births = births_dim_minus_k.size();
+  const int n_cols_red = static_cast<int>(reduced_prev_dim.size());
+  const int n_cols_st = static_cast<int>(steenrod_matrix_dim.size());
+  const int n_births = static_cast<int>(births_dim_minus_k.size());
 
   const std::size_t dense_bytes =
       static_cast<std::size_t>(n_cols_st) * static_cast<std::size_t>((n_idxs_dim + 63) / 64) * sizeof(std::uint64_t);
@@ -384,7 +382,10 @@ inline Barcode steenrod_barcode_single_dim(Matrix& steenrod_matrix_dim,
  * with TBB when ``GUDHI_USE_TBB`` is defined, and runs serially otherwise.
  *
  * @param[in] k                  Steenrod square exponent.
- * @param[in] steenrod_matrix    Output of \ref compute_steenrod_matrix.
+ * @param[in,out] steenrod_matrix Output of \ref compute_steenrod_matrix for
+ *                               the same ``k`` and the same reduction. May
+ *                               be mutated in place; not to be read
+ *                               afterwards.
  * @param[in] rt                 Output of \ref compute_reduced_triangular.
  * @param[in] br                 Output of \ref compute_barcode_and_coho_reps.
  * @param[in] filtration_values  Optional filtration values; when provided,
@@ -393,11 +394,13 @@ inline Barcode steenrod_barcode_single_dim(Matrix& steenrod_matrix_dim,
  *                               parallelism is controlled by the TBB
  *                               task_arena set up at the top-level
  *                               ``barcodes()`` entry.
- * @return ``BarcodeByDim`` where indices ``0..k-1`` are empty.
+ * @return ``BarcodeByDim`` with one entry per dimension of the complex;
+ *         entries ``0..k-1`` are empty, and so is every entry when ``k``
+ *         exceeds the top dimension.
  */
 inline BarcodeByDim compute_steenrod_barcode(int k,
                                              Steenrod_matrix& steenrod_matrix,
-                                             Reduced_triangular& rt,
+                                             const Reduced_triangular& rt,
                                              const Barcode_result& br,
                                              const std::vector<double>* filtration_values = nullptr,
                                              [[maybe_unused]] int n_jobs = -1) {
@@ -418,18 +421,16 @@ inline BarcodeByDim compute_steenrod_barcode(int k,
     births.reserve(barcode_src.size());
     for (const Bar& bar : barcode_src) births.push_back(bar[1]);
 
-    const bool has_prev = (dim - 1 < static_cast<int>(rt.idxs.size()));
-    const bool has_dim = (dim < static_cast<int>(rt.idxs.size()));
-
+    // ``steenrod_matrix`` has one entry per dimension of ``rt`` (see
+    // compute_steenrod_matrix), so ``rt.idxs[dim - 1]`` and ``rt.idxs[dim]``
+    // exist for every ``dim`` of this loop.
     Barcode sbd;
-    if (has_prev && has_dim && !births.empty()) {
+    if (!births.empty()) {
       sbd = steenrod_barcode_single_dim(steenrod_matrix[dim],
                                         static_cast<int>(rt.idxs[dim].size()),
                                         rt.idxs[dim - 1],
                                         rt.reduced[dim - 1],
                                         births);
-    } else {
-      for (const Index b : births) sbd.push_back({Index{-1}, b});
     }
 
     if (filtration_values != nullptr) {
