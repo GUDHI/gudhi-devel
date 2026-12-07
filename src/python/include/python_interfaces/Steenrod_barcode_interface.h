@@ -12,7 +12,6 @@
 #define INCLUDE_STEENROD_BARCODE_INTERFACE_H_
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
@@ -20,7 +19,7 @@
 
 #include <nanobind/nanobind.h>
 
-#include <gudhi/Steenrod_barcode.h>
+#include <gudhi/Steenrod_barcode_values.h>
 
 #include <python_interfaces/numpy_utils.h>
 
@@ -68,23 +67,12 @@ class Steenrod_barcode_interface {
    */
   nanobind::tuple compute(int n_jobs = -1, int max_dim = -1) {
     std::vector<double> filt_values;
-    auto result = run_pipeline(n_jobs, max_dim, filt_values);
-
-    auto ord_split = split_to_vectors(result.ordinary, filt_values);
-    auto st_split  = split_to_vectors(result.steenrod, filt_values);
-
-    // The reduction was capped at ``max_dim + 1`` (see run_pipeline), so
-    // dimension ``max_dim + 1`` may carry over-reported essentials — its
-    // R-column was never built.  Drop everything above ``max_dim``; the bars
-    // that remain are bit-for-bit identical to a full reduction.
-    if (max_dim >= 0) {
-      truncate_split(ord_split, max_dim);
-      truncate_split(st_split, max_dim);
-    }
+    const auto fbd = build_filtration(filt_values);
+    auto result = steenrod_persistence::barcode_values(k_, fbd, filt_values, n_jobs, max_dim);
 
     nanobind::gil_scoped_acquire acquire;
-    return nanobind::make_tuple(wrap_split(std::move(ord_split)),
-                                wrap_split(std::move(st_split)));
+    return nanobind::make_tuple(wrap_values(std::move(result.ordinary)),
+                                wrap_values(std::move(result.steenrod)));
   }
 
   /** Returns ``(ordinary, steenrod, problematic_dims)`` in the
@@ -114,42 +102,23 @@ class Steenrod_barcode_interface {
    */
   nanobind::tuple compute_absolute(int n_jobs = -1, int max_dim = -1) {
     std::vector<double> filt_values;
-    auto result = run_pipeline(n_jobs, max_dim, filt_values);
-
-    auto ord_split = split_to_vectors(result.ordinary, filt_values);
-    auto st_split  = split_to_vectors(result.steenrod, filt_values);
-
-    const int n_dims = static_cast<int>(ord_split.infinite.size());
-    const int eff_max = (max_dim < 0 || max_dim >= n_dims) ? n_dims - 1 : max_dim;
-
-    // Duality-condition check: any essential ordinary bar at relative
-    // dim d in [1, eff_max] is a violation.  d = 0 is excluded — H^0
-    // essentials (connected-component bars) cannot affect any absolute
-    // Sq^k bar with k >= 1.
-    std::vector<int> problematic_dims;
-    for (int d = 1; d <= eff_max; ++d) {
-      if (!ord_split.infinite[d].empty()) problematic_dims.push_back(d);
-    }
-
-    auto ord_abs = shift_to_absolute(std::move(ord_split), eff_max);
-    auto st_abs  = shift_to_absolute(std::move(st_split),  eff_max);
+    const auto fbd = build_filtration(filt_values);
+    auto result = steenrod_persistence::barcode_values_absolute(k_, fbd, filt_values, n_jobs, max_dim);
 
     nanobind::gil_scoped_acquire acquire;
     nanobind::list problematic_list;
-    for (int d : problematic_dims) problematic_list.append(d);
-    return nanobind::make_tuple(wrap_split(std::move(ord_abs)),
-                                wrap_split(std::move(st_abs)),
+    for (int d : result.problematic_dims) problematic_list.append(d);
+    return nanobind::make_tuple(wrap_values(std::move(result.ordinary)),
+                                wrap_values(std::move(result.steenrod)),
                                 std::move(problematic_list));
   }
 
  private:
-  /** Walk the simplex tree, build a ``Filtration_by_dim``, and run the
-   * full steenroder reduction.  Pure GIL-free work: this function does
-   * not touch any Python state.
+  /** Walk the simplex tree and build a ``Filtration_by_dim`` together with
+   * the filtration value of every simplex.  Pure GIL-free work: this
+   * function does not touch any Python state.
    */
-  steenrod_persistence::Barcodes_result run_pipeline(int n_jobs,
-                                                     int max_dim,
-                                                     std::vector<double>& filt_values) {
+  steenrod_persistence::Filtration_by_dim build_filtration(std::vector<double>& filt_values) {
     using steenrod_persistence::Index;
     using steenrod_persistence::Filtration_by_dim;
     using steenrod_persistence::Simplex;
@@ -170,91 +139,13 @@ class Steenrod_barcode_interface {
       filt_values.push_back(static_cast<double>(stptr_->filtration(sh)));
       ++abs_idx;
     }
-
-    // Cap the reduction at ``max_dim + 1``: the (max_dim+1)-simplices are
-    // needed to kill H^max_dim, so ``reduced[max_dim]`` must be built, but
-    // higher dimensions can be skipped.  Output is identical to a full
-    // reduction truncated to max_dim (both relative and absolute conventions).
-    const int reduction_cap = (max_dim < 0) ? -1 : max_dim + 1;
-    return steenrod_persistence::barcodes(k_, fbd, &filt_values, n_jobs, reduction_cap);
-  }
-
-
-  /** Per-dim partitioning of the raw {death_idx, birth_idx} bars into
-   * finite ``(a_p, a_{q+1})`` 2-tuples and infinite single ``a_{q+1}``
-   * values.  No Python state touched.
-   */
-  struct Split {
-    std::vector<std::vector<std::array<double, 2>>> finite;    // per dim
-    std::vector<std::vector<double>>                infinite;  // per dim
-  };
-
-  static Split split_to_vectors(const steenrod_persistence::BarcodeByDim& bars_by_dim,
-                                const std::vector<double>& fv) {
-    Split out;
-    const std::size_t n_dims = bars_by_dim.size();
-    out.finite.resize(n_dims);
-    out.infinite.resize(n_dims);
-    for (std::size_t d = 0; d < n_dims; ++d) {
-      out.finite[d].reserve(bars_by_dim[d].size());
-      for (const auto& bar : bars_by_dim[d]) {
-        const auto death_idx = bar[0];
-        const auto birth_idx = bar[1];
-        if (death_idx < 0) {
-          // Essential bar: half-open interval [-inf, a_{q+1}) in relative
-          // cohomology.  Expose only the upper endpoint a_{q+1}.
-          out.infinite[d].push_back(fv[birth_idx]);
-        } else {
-          // Finite bar: emitted as (lower, upper) = GUDHI's
-          // ``(birth, death)``, encoding the relative-cohomology interval
-          // [a_p, a_{q+1}); the reduction guarantees
-          // fv[death_idx] < fv[birth_idx].
-          out.finite[d].push_back({fv[death_idx], fv[birth_idx]});
-        }
-      }
-    }
-    return out;
-  }
-
-  /** Drop every dimension above ``max_dim`` from a ``Split`` in the
-   * relative convention (no shift).  Never pads: dimensions that the complex
-   * does not have stay absent, matching ``list[:max_dim + 1]`` slicing.
-   */
-  static void truncate_split(Split& s, int max_dim) {
-    const std::size_t keep =
-        std::min<std::size_t>(static_cast<std::size_t>(max_dim) + 1, s.finite.size());
-    s.finite.resize(keep);
-    s.infinite.resize(keep);
-  }
-
-  /** Apply the relative→absolute dim shift to a ``Split`` and truncate to
-   * absolute dimensions ``[0, eff_max]``.
-   *
-   * Mapping:
-   *   * finite_abs[D] = finite_rel[D + 1] for D in [0, eff_max]  (shift)
-   *   * infinite_abs[D] = infinite_rel[D] for D in [0, eff_max]  (no shift)
-   *
-   * Numerical values are preserved.  Pure GIL-free work.
-   */
-  static Split shift_to_absolute(Split&& rel, int eff_max) {
-    const int n_dims = static_cast<int>(rel.infinite.size());
-    Split abs;
-    const int out_size = eff_max + 1;
-    abs.finite.resize(out_size);
-    abs.infinite.resize(out_size);
-    for (int D = 0; D < out_size; ++D) {
-      abs.infinite[D] = std::move(rel.infinite[D]);
-      if (D + 1 < n_dims) {
-        abs.finite[D] = std::move(rel.finite[D + 1]);
-      }
-    }
-    return abs;
+    return fbd;
   }
 
   /** Wrap each per-dim buffer as a zero-copy numpy array via
    * ``_wrap_as_numpy_array``.  Must be called with the GIL held.
    */
-  static nanobind::tuple wrap_split(Split&& s) {
+  static nanobind::tuple wrap_values(steenrod_persistence::Barcode_values&& s) {
     nanobind::list finite_per_dim;
     nanobind::list infinite_per_dim;
     for (std::size_t d = 0; d < s.finite.size(); ++d) {
