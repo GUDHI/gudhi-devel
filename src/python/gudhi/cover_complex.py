@@ -5,7 +5,7 @@
 # Copyright (C) 2021 Inria
 #
 # Modification(s):
-#   - YYYY/MM Author: Description of the modification
+#   - 2026/12 Cherith1222: Store MapperComplex colors so get_params can read it
 
 __license__ = "GPL v3"
 
@@ -353,6 +353,9 @@ class MapperComplex(CoverComplexPy):
         ----------
         input_type : string
             type of input data. Either "point cloud" or "distance matrix".
+        colors : list of lists, numpy array, or None
+            color functions stored for the scikit-learn estimator interface (default None).
+            ``fit`` takes its own ``colors`` argument and replaces this value when called.
         min_points_per_node : int
             threshold on the size of the cover complex nodes (default 0). Any node associated to a subpopulation with less than **min_points_per_node** points will be removed.
         filter_bnds : list of lists or numpy array of shape (num_filters) x 2)
@@ -373,11 +376,12 @@ class MapperComplex(CoverComplexPy):
             whether to display info while computing.
         """
 
-        self.filter_bnds, self.resolutions, self.gains, self.clustering = (
+        self.filter_bnds, self.resolutions, self.gains, self.clustering, self.colors = (
             filter_bnds,
             resolutions,
             gains,
             clustering,
+            colors,
         )
         self.input_type, self.min_points_per_node, self.N, self.beta, self.C = (
             input_type,
