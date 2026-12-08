@@ -9,29 +9,32 @@
  */
 
 /**
- * @file Z2_field.h
+ * @file Z2_field_element.h
  * @author Hannah Schreiber
  * @brief Contains the @ref Gudhi::persistence_fields::Z2_field_element class.
  */
 
-#ifndef MATRIX_FIELD_Z2_H_
-#define MATRIX_FIELD_Z2_H_
+#ifndef GUDHI_MATRIX_FIELD_Z2_H_
+#define GUDHI_MATRIX_FIELD_Z2_H_
 
-#include <utility>
+#include <utility>  // std::swap
+
+#include <gudhi/Fields/Z2_field_operators.h>
 
 namespace Gudhi {
 namespace persistence_fields {
 
 /**
- * @class Z2_field_element Z2_field.h gudhi/Fields/Z2_field.h
+ * @class Z2_field_element Z2_field_element.h gudhi/Fields/Z2_field_element.h
  * @ingroup persistence_fields
  *
  * @brief Class representing an element of the \f$ \mathbb{F}_2 \f$ field.
  */
-class Z2_field_element
-{
+class Z2_field_element {
  public:
-  using Element = bool; /**< Type for the elements in the field. */
+  using Op = Z2_field_operators;
+  using Element = Op::Element;               /**< Type for the elements in the field. */
+  using Characteristic = Op::Characteristic; /**< Type for the field characteristic. */
   template <class T>
   using isInteger = std::enable_if_t<std::is_integral_v<T> >;
 
@@ -47,8 +50,7 @@ class Z2_field_element
    * @param element Value of the element.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  Z2_field_element(Integer_type element) : element_(_get_value(element))
-  {}
+  Z2_field_element(Integer_type element) : element_(Op::get_value(element)) {}
 
   /**
    * @brief Copy constructor.
@@ -69,16 +71,14 @@ class Z2_field_element
   /**
    * @brief operator+=
    */
-  friend void operator+=(Z2_field_element& f1, Z2_field_element const& f2)
-  {
-    f1.element_ = (f1.element_ != f2.element_);
+  friend void operator+=(Z2_field_element& f1, Z2_field_element const& f2) {
+    Op::add_inplace(f1.element_, f2.element_);
   }
 
   /**
    * @brief operator+
    */
-  friend Z2_field_element operator+(Z2_field_element f1, Z2_field_element const& f2)
-  {
+  friend Z2_field_element operator+(Z2_field_element f1, Z2_field_element const& f2) {
     f1 += f2;
     return f1;
   }
@@ -86,22 +86,20 @@ class Z2_field_element
   /**
    * @brief operator+=
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend void operator+=(Z2_field_element& f, const Integer_type& v)
-  {
-    f.element_ = (f.element_ != _get_value(v));
+  friend void operator+=(Z2_field_element& f, const Integer_type& v) {
+    Op::add_inplace(f.element_, Op::get_value(v));
   }
 
   /**
    * @brief operator+
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Z2_field_element operator+(Z2_field_element f, const Integer_type& v)
-  {
+  friend Z2_field_element operator+(Z2_field_element f, const Integer_type& v) {
     f += v;
     return f;
   }
@@ -109,27 +107,25 @@ class Z2_field_element
   /**
    * @brief operator+
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Integer_type operator+(const Integer_type& v, const Z2_field_element& f)
-  {
-    return f.element_ != _get_value(v);
+  friend Integer_type operator+(const Integer_type& v, Z2_field_element f) {
+    f += v;
+    return f.element_;
   }
 
   /**
    * @brief operator-=
    */
-  friend void operator-=(Z2_field_element& f1, Z2_field_element const& f2)
-  {
-    f1.element_ = (f1.element_ != f2.element_);
+  friend void operator-=(Z2_field_element& f1, Z2_field_element const& f2) {
+    Op::subtract_inplace_front(f1.element_, f2.element_);
   }
 
   /**
    * @brief operator-
    */
-  friend Z2_field_element operator-(Z2_field_element f1, Z2_field_element const& f2)
-  {
+  friend Z2_field_element operator-(Z2_field_element f1, Z2_field_element const& f2) {
     f1 -= f2;
     return f1;
   }
@@ -137,22 +133,20 @@ class Z2_field_element
   /**
    * @brief operator-=
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend void operator-=(Z2_field_element& f, const Integer_type& v)
-  {
-    f.element_ = (f.element_ != _get_value(v));
+  friend void operator-=(Z2_field_element& f, const Integer_type& v) {
+    Op::subtract_inplace_front(f.element_, Op::get_value(v));
   }
 
   /**
    * @brief operator-
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Z2_field_element operator-(Z2_field_element f, const Integer_type& v)
-  {
+  friend Z2_field_element operator-(Z2_field_element f, const Integer_type& v) {
     f -= v;
     return f;
   }
@@ -160,27 +154,24 @@ class Z2_field_element
   /**
    * @brief operator-
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Integer_type operator-(const Integer_type v, Z2_field_element const& f)
-  {
-    return f.element_ != _get_value(v);
+  friend Integer_type operator-(const Integer_type& v, const Z2_field_element& f) {
+    return Op::subtract(Op::get_value(v), f.element_);
   }
 
   /**
    * @brief operator*=
    */
-  friend void operator*=(Z2_field_element& f1, Z2_field_element const& f2)
-  {
-    f1.element_ = (f1.element_ && f2.element_);
+  friend void operator*=(Z2_field_element& f1, Z2_field_element const& f2) {
+    Op::multiply_inplace(f1.element_, f2.element_);
   }
 
   /**
    * @brief operator*
    */
-  friend Z2_field_element operator*(Z2_field_element f1, Z2_field_element const& f2)
-  {
+  friend Z2_field_element operator*(Z2_field_element f1, Z2_field_element const& f2) {
     f1 *= f2;
     return f1;
   }
@@ -188,22 +179,20 @@ class Z2_field_element
   /**
    * @brief operator*=
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend void operator*=(Z2_field_element& f, const Integer_type& v)
-  {
-    f.element_ = (f.element_ && _get_value(v));
+  friend void operator*=(Z2_field_element& f, const Integer_type& v) {
+    Op::multiply_inplace(f.element_, Op::get_value(v));
   }
 
   /**
    * @brief operator*
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Z2_field_element operator*(Z2_field_element f, const Integer_type& v)
-  {
+  friend Z2_field_element operator*(Z2_field_element f, const Integer_type& v) {
     f *= v;
     return f;
   }
@@ -211,12 +200,12 @@ class Z2_field_element
   /**
    * @brief operator*
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend Integer_type operator*(const Integer_type& v, Z2_field_element const& f)
-  {
-    return f.element_ && _get_value(v);
+  friend Integer_type operator*(const Integer_type& v, Z2_field_element f) {
+    f *= v;
+    return f.element_;
   }
 
   /**
@@ -227,23 +216,21 @@ class Z2_field_element
   /**
    * @brief operator==
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend bool operator==(const Integer_type& v, const Z2_field_element& f)
-  {
-    return _get_value(v) == f.element_;
+  friend bool operator==(const Integer_type v, const Z2_field_element& f) {
+    return Op::get_value(v) == f.element_;
   }
 
   /**
    * @brief operator==
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend bool operator==(const Z2_field_element& f, const Integer_type& v)
-  {
-    return _get_value(v) == f.element_;
+  friend bool operator==(const Z2_field_element& f, const Integer_type v) {
+    return Op::get_value(v) == f.element_;
   }
 
   /**
@@ -254,39 +241,32 @@ class Z2_field_element
   /**
    * @brief operator!=
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend bool operator!=(const Integer_type v, const Z2_field_element& f)
-  {
+  friend bool operator!=(const Integer_type v, const Z2_field_element& f) {
     return !(v == f);
   }
 
   /**
    * @brief operator!=
    *
-   * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
+   * @tparam Integer_type A native integer type. Should be able to contain the characteristic if signed.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  friend bool operator!=(const Z2_field_element& f, const Integer_type v)
-  {
+  friend bool operator!=(const Z2_field_element& f, const Integer_type v) {
     return !(v == f);
   }
 
   /**
-   * @brief Assign operator.
+   * @brief Copy assign operator.
    */
-  Z2_field_element& operator=(Z2_field_element other)
-  {
-    std::swap(element_, other.element_);
-    return *this;
-  }
+  Z2_field_element& operator=(const Z2_field_element& other) = default;
 
   /**
    * @brief Move assign operator.
    */
-  Z2_field_element& operator=(Z2_field_element&& other) noexcept
-  {
+  Z2_field_element& operator=(Z2_field_element&& other) noexcept {
     if (this == &other) return *this;
 
     element_ = std::exchange(other.element_, false);
@@ -297,9 +277,8 @@ class Z2_field_element
    * @brief Assign operator.
    */
   template <typename Integer_type, class = isInteger<Integer_type> >
-  Z2_field_element& operator=(const Integer_type value)
-  {
-    element_ = _get_value(value);
+  Z2_field_element& operator=(Integer_type value) {
+    element_ = Op::get_value(value);
     return *this;
   }
 
@@ -314,22 +293,24 @@ class Z2_field_element
   operator unsigned int() const { return static_cast<unsigned int>(element_); }
 
   /**
-   * @brief Returns the inverse of the element.
-   *
-   * @return The inverse.
+   * @brief Returns the opposite of the element.
    */
-  [[nodiscard]] Z2_field_element get_inverse() const { return element_ ? Z2_field_element(1) : Z2_field_element(); }
+  [[nodiscard]] Z2_field_element get_opposite() const { return Op::get_opposite(element_); }
+
+  /**
+   * @brief Returns the inverse of the element.
+   */
+  [[nodiscard]] Z2_field_element get_inverse() const { return Op::get_inverse(element_); }
 
   /**
    * @brief For interface purposes with multi-fields. Returns the inverse together with the second argument.
    *
    * @param productOfCharacteristics Some value.
-   * @return Pair whose first element is the inverse of @p e and the second element is @p productOfCharacteristics.
+   * @return Pair whose first element is the inverse and the second element is @p productOfCharacteristics.
    */
-  [[nodiscard]] std::pair<Z2_field_element, unsigned int> get_partial_inverse(
-      unsigned int productOfCharacteristics) const
-  {
-    return {get_inverse(), productOfCharacteristics};
+  [[nodiscard]] std::pair<Z2_field_element, Characteristic> get_partial_inverse(
+      Characteristic productOfCharacteristics) const {
+    return Op::get_partial_inverse(element_, productOfCharacteristics);
   }
 
   /**
@@ -337,14 +318,14 @@ class Z2_field_element
    *
    * @return false.
    */
-  static Z2_field_element get_additive_identity() { return {}; }
+  static Z2_field_element get_additive_identity() { return {Op::get_additive_identity()}; }
 
   /**
    * @brief Returns the multiplicative identity of the field.
    *
    * @return true.
    */
-  static Z2_field_element get_multiplicative_identity() { return {1}; }
+  static Z2_field_element get_multiplicative_identity() { return {Op::get_multiplicative_identity()}; }
 
   /**
    * @brief For interface purposes with multi-fields. Returns the multiplicative identity of the field.
@@ -352,9 +333,8 @@ class Z2_field_element
    * @param productOfCharacteristics Some value.
    * @return true.
    */
-  static Z2_field_element get_partial_multiplicative_identity([[maybe_unused]] unsigned int productOfCharacteristics)
-  {
-    return {1};
+  static Z2_field_element get_partial_multiplicative_identity(Characteristic productOfCharacteristics) {
+    return Op::get_partial_multiplicative_identity(productOfCharacteristics);
   }
 
   /**
@@ -362,7 +342,7 @@ class Z2_field_element
    *
    * @return 2.
    */
-  static constexpr unsigned int get_characteristic() { return 2; }
+  static constexpr Characteristic get_characteristic() { return Op::get_characteristic(); }
 
   /**
    * @brief Returns the value of the element.
@@ -373,19 +353,9 @@ class Z2_field_element
 
  private:
   Element element_;
-
-  template <typename Integer_type, class = isInteger<Integer_type> >
-  static constexpr Element _get_value(Integer_type e)
-  {
-    if constexpr (std::is_same_v<Integer_type, bool>) {
-      return e;
-    } else {
-      return e < 2 && e >= 0 ? e : e % 2;  // returns bool, so %2 won't be negative and is optimized to &
-    }
-  }
 };
 
 }  // namespace persistence_fields
 }  // namespace Gudhi
 
-#endif  // MATRIX_FIELD_Z2_H_
+#endif  // GUDHI_MATRIX_FIELD_Z2_H_

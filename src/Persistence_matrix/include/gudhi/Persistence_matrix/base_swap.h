@@ -63,7 +63,7 @@ class Base_swap
    *
    * @param numberOfColumns Number of columns to reserve space for.
    */
-  Base_swap(unsigned int numberOfColumns);
+  Base_swap(Index numberOfColumns);
   /**
    * @brief Copy constructor.
    *
@@ -143,7 +143,7 @@ inline Base_swap<Master_matrix, Base_matrix>::Base_swap() : rowSwapped_(false)
 }
 
 template <class Master_matrix, class Base_matrix>
-inline Base_swap<Master_matrix, Base_matrix>::Base_swap(unsigned int numberOfColumns)
+inline Base_swap<Master_matrix, Base_matrix>::Base_swap(Index numberOfColumns)
     : indexToRow_(numberOfColumns), rowToIndex_(numberOfColumns), rowSwapped_(false)
 {
   for (Index i = 0; i < numberOfColumns; i++) {
@@ -217,7 +217,7 @@ inline Base_swap<Master_matrix, Base_matrix>& Base_swap<Master_matrix, Base_matr
 template <class Master_matrix, class Base_matrix>
 inline void Base_swap<Master_matrix, Base_matrix>::_orderRows()
 {
-  for (unsigned int i = 0; i < _matrix()->get_number_of_columns(); i++) {
+  for (Index i = 0; i < _matrix()->get_number_of_columns(); i++) {
     _matrix()->matrix_.at(i).reorder(rowToIndex_, i);
   }
   for (Index i = 0; i < _matrix()->get_number_of_columns(); i++) {

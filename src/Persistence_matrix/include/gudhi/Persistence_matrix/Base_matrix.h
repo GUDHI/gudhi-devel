@@ -84,7 +84,7 @@ class Base_matrix : public Master_matrix::template Base_swap_option<Base_matrix<
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Base_matrix(unsigned int numberOfColumns, Column_settings* colSettings);
+  Base_matrix(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Copy constructor. If @p colSettings is not a null pointer, its value is kept
    * instead of the one in the copied matrix.
@@ -389,7 +389,7 @@ inline Base_matrix<Master_matrix>::Base_matrix(const std::vector<Container>& col
 }
 
 template <class Master_matrix>
-inline Base_matrix<Master_matrix>::Base_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
+inline Base_matrix<Master_matrix>::Base_matrix(Index numberOfColumns, Column_settings* colSettings)
     : Swap_opt(numberOfColumns),
       RA_opt(numberOfColumns),
       matrix_(!Master_matrix::Option_list::has_map_column_container && Master_matrix::Option_list::has_row_access

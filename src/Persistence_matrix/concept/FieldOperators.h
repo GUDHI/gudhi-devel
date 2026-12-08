@@ -17,7 +17,7 @@
 namespace Gudhi {
 namespace persistence_matrix {
 
-/** 
+/**
  * @ingroup persistence_matrix
  *
  * @brief Concept of the field operator classes needed for the class @ref Gudhi::persistence_matrix::Matrix "Matrix".
@@ -27,11 +27,11 @@ namespace persistence_matrix {
  * @ref Gudhi::persistence_fields::Multi_field_operators and
  * @ref Gudhi::persistence_fields::Multi_field_operators_with_small_characteristics.
  */
-class FieldOperators 
-{
+class FieldOperators {
  public:
-  using Element = unspecified;         /**< Type for the elements in the field. */
-  using Characteristic = unspecified;  /**< Type for the field characteristic. */
+  using Element = unspecified;             /**< Type for the elements in the field. */
+  using Characteristic = unspecified;      /**< Type for the field characteristic. */
+  using Prepared_multiplier = unspecified; /**< For multiplication optimization, see @ref prepare_multiplier. */
 
   /**
    * @brief Indicates the value of the characteristic when not initialized.
@@ -39,8 +39,9 @@ class FieldOperators
   inline static const Characteristic nullCharacteristic;
 
   /**
-   * @brief Default constructor. If a non-zero characteristic is given, initializes the field with it.
+   * @brief If a non-zero characteristic is given, initializes the field with it.
    * The characteristic can later be changed again or initialized with @ref set_characteristic.
+   * Are also necessary: copy and move constructor, as well as copy and move assignment.
    *
    * @param characteristic Prime number corresponding to the desired characteristic of the field.
    */
@@ -49,21 +50,19 @@ class FieldOperators
   /**
    * @brief Sets the characteristic of the field. Can eventually be omitted if the characteristic of the class
    * is fixed.
-   * 
+   *
    * @param characteristic Prime number corresponding to the desired characteristic of the field.
    */
   void set_characteristic(const Characteristic& characteristic);
   /**
    * @brief Returns the current characteristic.
-   * 
-   * @return The value of the current characteristic.
    */
   const Characteristic& get_characteristic() const;
 
   /**
    * @brief Returns the value of an integer in the field.
    * That is the positive value of the integer modulo the current characteristic.
-   * 
+   *
    * @tparam Integer_type A native integer type: int, unsigned int, long int, bool, etc.
    * @param e Integer to return the value from.
    * @return @p e modulo the current characteristic, such that the result is positive.
@@ -71,70 +70,63 @@ class FieldOperators
   template <typename Integer_type>
   Element get_value(Integer_type e) const;
 
-  // void get_value(Element& e) const;
-
   /**
    * @brief Stores in the first element the sum of two given elements in the field, that is
    * `(e1 + e2) % characteristic`, such that the result is positive.
-   * 
+   * Can assume that \f$ 0 \leq e_1, e_2 < charac \f$.
+   *
    * @param e1 First element.
    * @param e2 Second element.
    */
-  void add_inplace(Element& e1, const Element& e2) const;
+  void add_inplace_reduced(Element& e1, const Element& e2) const;
 
   /**
    * @brief Stores in the first element the multiplication of two given elements in the field,
    * that is `(e1 * e2) % characteristic`, such that the result is positive.
-   * 
-   * @param e1 First element.
-   * @param e2 Second element.
+   * Can assume that \f$ 0 \leq e_1, e_2 < charac \f$.
    */
-  void multiply_inplace(Element& e1, const Element& e2) const;
+  void multiply_inplace_reduced(Element& e1, const Element& e2) const;
 
   /**
-   * @brief Multiplies the first element with the second one and adds the third one, that is
-   * `(e * m + a) % characteristic`, such that the result is positive. Stores the result in the first element.
-   * 
-   * @param e First element.
-   * @param m Second element.
-   * @param a Third element.
+   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * Returns an object containing some preprocessing for a sequence of multiplications of several elements by a same
+   * value to simplify the operation. Usually used when a whole column has to be multiplied by a scalar.
+   *
+   * @param w Common value to multiply.
    */
-  void multiply_and_add_inplace_front(Element& e, const Element& m, const Element& a) const;
-  /**
-   * @brief Multiplies the first element with the second one and adds the third one, that is
-   * `(e * m + a) % characteristic`, such that the result is positive. Stores the result in the third element.
-   * 
-   * @param e First element.
-   * @param m Second element.
-   * @param a Third element.
-   */
-  void multiply_and_add_inplace_back(const Element& e, const Element& m, Element& a) const;
+  Prepared_multiplier prepare_multiplier(const Element& w) const;
 
   /**
-   * @brief Returns the inverse of the given element in the field.
-   * 
-   * @param e Element to get the inverse from.
-   * @return Inverse in the current field of `e % characteristic`.
+   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * Multiplies the element @p x with the argument @p w of @ref prepare_multiplier.
    */
-  Element get_inverse(const Element& e) const;
+  Element multiply_prepared(const Element& x, const Prepared_multiplier& prep) const;
+
+  /**
+   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * Multiplies the element @p x with the argument @p w of @ref prepare_multiplier and then adds @p a.
+   */
+  Element multiply_and_add_prepared(Element x, const Prepared_multiplier& prep, Element a) const;
+
+  /**
+   * @brief Returns the inverse of the given element in the field. Can assume that \f$ 0 \leq e < charac \f$.
+   */
+  Element get_inverse_reduced(const Element& e) const;
+
+  /**
+   * @brief Returns the opposite of the given element in the field. Can assume that \f$ 0 \leq e < charac \f$.
+   */
+  Element get_opposite_reduced(Element e) const;
 
   /**
    * @brief Returns the additive identity of the field.
-   * 
-   * @return The additive identity of the field.
    */
   static const Element& get_additive_identity();
   /**
    * @brief Returns the multiplicative identity of the field.
-   * 
-   * @return The multiplicative identity of the field.
    */
   static const Element& get_multiplicative_identity();
 
-  /**
-   * @brief Assign operator.
-   */
-  FieldOperators& operator=(FieldOperators other);
   /**
    * @brief Swap operator.
    */
