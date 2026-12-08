@@ -18,9 +18,6 @@ Below is a list of changes:
      - Minimal doxygen version is now ≥ 1.9.5 (was not fixed).
      - The [list of bugs that were solved](https://github.com/GUDHI/gudhi-devel/issues?q=label%3A3.14.0+is%3Aclosed) is available on GitHub.
 
-- Python representations
-     - `PersistenceWeightedGaussianKernel` and `PersistenceScaleSpaceKernel` return zero when either persistence diagram is empty.
-
 All modules are distributed under the terms of the MIT license.
 However, there are still GPL dependencies for many modules. We invite you to check our [license dedicated web page](https://gudhi.inria.fr/licensing/) for further details.
 
