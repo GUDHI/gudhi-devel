@@ -47,6 +47,9 @@ def _persistence_weighted_gaussian_kernel(
     Returns:
         float: the persistence weighted Gaussian kernel value between persistence diagrams.
     """
+    if len(D1) == 0 or len(D2) == 0:
+        return 0.0
+
     ws1 = np.array([weight(D1[j, :]) for j in range(len(D1))])
     ws2 = np.array([weight(D2[j, :]) for j in range(len(D2))])
     if kernel_approx is not None:
