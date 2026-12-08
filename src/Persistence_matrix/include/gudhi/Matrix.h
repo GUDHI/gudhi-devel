@@ -18,7 +18,6 @@
 #ifndef MASTER_MATRIX_H
 #define MASTER_MATRIX_H
 
-#include <cstddef>
 #include <type_traits>
 #include <vector>
 #include <unordered_map>

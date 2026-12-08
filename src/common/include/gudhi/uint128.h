@@ -58,30 +58,18 @@ class Fake_uint128 {
   friend Fake_uint128 operator<<(Fake_uint128 a, uint8_t b) {
     Fake_uint128 res;
     GUDHI_CHECK(b < 128, "");
-    if (b >= 64) {
-      res.low = 0;
-      res.high = a.low << (b - 64);
-    } else if (b == 0) {
-      res = a;
-    } else {
-      res.low = a.low << b;
-      res.high = a.high << b | a.low >> (64 - b);
-    }
+    if (b >= 64) { res.low = 0; res.high = a.low << (b - 64); }
+    else if (b == 0) { res = a; }
+    else { res.low = a.low << b; res.high = a.high << b | a.low >> (64 - b); }
     GUDHI_VERIF(a.native() << b);
     return res;
   }
   friend Fake_uint128 operator>>(Fake_uint128 a, uint8_t b) {
     Fake_uint128 res;
     GUDHI_CHECK(b < 128, "");
-    if (b >= 64) {
-      res.high = 0;
-      res.low = a.high >> (b - 64);
-    } else if (b == 0) {
-      res = a;
-    } else {
-      res.high = a.high >> b;
-      res.low = a.low >> b | a.high << (64 - b);
-    }
+    if (b >= 64) { res.high = 0; res.low = a.high >> (b - 64); }
+    else if (b == 0) { res = a; }
+    else { res.high = a.high >> b; res.low = a.low >> b | a.high << (64 - b); }
     GUDHI_VERIF(a.native() >> b);
     return res;
   }
@@ -106,38 +94,14 @@ class Fake_uint128 {
     return res;
   }
   // In-place arithmetic
-  Fake_uint128& operator+=(Fake_uint128 a) {
-    *this = *this + a;
-    return *this;
-  }
-  Fake_uint128& operator-=(Fake_uint128 a) {
-    *this = *this - a;
-    return *this;
-  }
-  Fake_uint128& operator++() {
-    if (++low == 0) ++high;
-    return *this;
-  }
-  Fake_uint128& operator--() {
-    if (low-- == 0) --high;
-    return *this;
-  }
-  Fake_uint128& operator<<=(uint8_t a) {
-    *this = *this << a;
-    return *this;
-  }
-  Fake_uint128& operator>>=(uint8_t a) {
-    *this = *this >> a;
-    return *this;
-  }
-  Fake_uint128& operator&=(Fake_uint128 a) {
-    *this = *this & a;
-    return *this;
-  }
-  Fake_uint128& operator|=(Fake_uint128 a) {
-    *this = *this | a;
-    return *this;
-  }
+  Fake_uint128& operator+=(Fake_uint128 a) { *this = *this + a; return *this; }
+  Fake_uint128& operator-=(Fake_uint128 a) { *this = *this - a; return *this; }
+  Fake_uint128& operator++() { if (++low == 0) ++high; return *this; }
+  Fake_uint128& operator--() { if (low-- == 0) --high; return *this; }
+  Fake_uint128& operator<<=(uint8_t a) { *this = *this << a; return *this; }
+  Fake_uint128& operator>>=(uint8_t a) { *this = *this >> a; return *this; }
+  Fake_uint128& operator&=(Fake_uint128 a) { *this = *this & a; return *this; }
+  Fake_uint128& operator|=(Fake_uint128 a) { *this = *this | a; return *this; }
   // Comparisons
   friend bool operator==(Fake_uint128 a, Fake_uint128 b) { return a.low == b.low && a.high == b.high; }
   friend bool operator!=(Fake_uint128 a, Fake_uint128 b) { return a.low != b.low || a.high != b.high; }
