@@ -224,7 +224,7 @@ BOOST_AUTO_TEST_CASE(Cech_complex_from_points) {
   // ----------------------------------------------------------------------------
   // Init of a Cech complex from the list of points
   // ----------------------------------------------------------------------------
-  Cech_complex cech_complex_from_points(points, 2.0);
+  Cech_complex cech_complex_from_points(points, 2.0, true);
 
   std::clog << "========== cech_complex_from_points ==========" << std::endl;
   Simplex_tree st;
