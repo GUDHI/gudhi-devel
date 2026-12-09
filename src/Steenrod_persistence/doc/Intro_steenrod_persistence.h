@@ -74,7 +74,7 @@ namespace steenrod_persistence {
     - A. M. Medina-Mardones,
       *New formulas for cup-i products and fast computation of Steenrod squares*,
       Comput. Geom. (2023).
-      https://doi.org/10.1016/j.comgeo.2023.101999
+      https://doi.org/10.1016/j.comgeo.2022.101921
 
 */
 // end of group steenrod_persistence

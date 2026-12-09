@@ -66,6 +66,7 @@ Python interface
 -----------------
 
 .. automethod:: gudhi.SimplexTree.compute_steenrod_barcodes
+   :no-index:
 
 Example — cone on :math:`\mathbb{C}P^2`
 -----------------------------------------
