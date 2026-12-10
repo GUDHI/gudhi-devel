@@ -99,7 +99,6 @@ jobs:
           paths:
             - ~/scikit_learn_data
 
-
   python_coverage:
     docker:
       - image: ghcr.io/gudhi/gudhi-deploy/ci_for_gudhi:2026.09.03
@@ -107,14 +106,14 @@ jobs:
       - restore_cache:
           keys:
             - scikit_learn_data
-      - attach_workspace:
-          at: . # workspace is restored here. cf. python job - persist_to_workspace
       - checkout
       - run:
           name: Checkout submodules
           command: |
             git submodule sync
             git submodule update --init
+      - attach_workspace:
+          at: . # workspace is restored here. cf. python job - persist_to_workspace
       - run:
           name: Test python module and generate coverage report. Finaly test python examples
           command: |
@@ -137,14 +136,14 @@ jobs:
       - restore_cache:
           keys:
             - scikit_learn_data
-      - attach_workspace:
-          at: . # workspace is restored here. cf. python job - persist_to_workspace
       - checkout
       - run:
           name: Checkout submodules
           command: |
             git submodule sync
             git submodule update --init
+      - attach_workspace:
+          at: . # workspace is restored here. cf. python job - persist_to_workspace
       - run:
           name: Check links from python documentation
           command: |
@@ -159,7 +158,6 @@ jobs:
           key: scikit_learn_data
           paths:
             - ~/scikit_learn_data
-
 
   doxygen:
     docker:
