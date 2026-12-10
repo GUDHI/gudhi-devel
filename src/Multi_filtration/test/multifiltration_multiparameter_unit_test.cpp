@@ -312,9 +312,6 @@ void test_co_comparators() {
 
   BOOST_CHECK(!(f1 < f1));
   BOOST_CHECK(!(f1 < f2));
-  std::cout << f1 << "\n";
-  std::cout << f2 << "\n";
-  std::cout << f3 << "\n";
   BOOST_CHECK(f1 < f3);
   if constexpr (std::numeric_limits<F>::has_quiet_NaN) BOOST_CHECK(!(f1 < F::nan(num_param)));
   BOOST_CHECK(!(f1 < F::inf(num_param)));
@@ -1090,6 +1087,31 @@ void test_add_generators() {
   BOOST_CHECK_EQUAL(f.num_generators(), 1);
   BOOST_CHECK_EQUAL(f.num_parameters(), num_param);
   BOOST_CHECK_EQUAL(f(0, 0), F::T_m_inf);
+
+  std::vector<T> v2 = {2, 2, 1, 3, 3, 1};
+  F f2(v2.begin(), v2.end(), 2);
+  f2.simplify();
+  BOOST_CHECK_EQUAL(f2.num_generators(), 3);
+  BOOST_CHECK_EQUAL(f2.num_parameters(), 2);
+  BOOST_CHECK_EQUAL(f2(0, 0), 1);
+  BOOST_CHECK_EQUAL(f2(0, 1), 3);
+  BOOST_CHECK_EQUAL(f2(1, 0), 2);
+  BOOST_CHECK_EQUAL(f2(1, 1), 2);
+  BOOST_CHECK_EQUAL(f2(2, 0), 3);
+  BOOST_CHECK_EQUAL(f2(2, 1), 1);
+
+  res = f2.add_generator({0, 5});
+  BOOST_CHECK(res);
+  BOOST_CHECK_EQUAL(f2.num_generators(), 4);
+  BOOST_CHECK_EQUAL(f2.num_parameters(), 2);
+  BOOST_CHECK_EQUAL(f2(0, 0), 0);
+  BOOST_CHECK_EQUAL(f2(0, 1), 5);
+  BOOST_CHECK_EQUAL(f2(1, 0), 1);
+  BOOST_CHECK_EQUAL(f2(1, 1), 3);
+  BOOST_CHECK_EQUAL(f2(2, 0), 2);
+  BOOST_CHECK_EQUAL(f2(2, 1), 2);
+  BOOST_CHECK_EQUAL(f2(3, 0), 3);
+  BOOST_CHECK_EQUAL(f2(3, 1), 1);
 
   std::vector<T> v{0,
                    1,

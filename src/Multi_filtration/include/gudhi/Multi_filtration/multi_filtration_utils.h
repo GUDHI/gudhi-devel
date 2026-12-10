@@ -232,6 +232,110 @@ inline T _get_value(std::istream &stream) {
   return val;
 };
 
+/**
+ * @ingroup multi_filtration
+ *
+ * @private
+ */
+template <class StoragePolicy>
+void _write_generators(std::ostream &stream, const StoragePolicy &f, typename StoragePolicy::size_type numGen,
+                       typename StoragePolicy::size_type numParam) {
+  using size_type = typename StoragePolicy::size_type;
+  for (size_type g = 0; g < numGen; ++g) {
+    stream << "[";
+    for (size_type p = 0; p < numParam; ++p) {
+      stream << f(g, p);
+      if (p < numParam - 1) stream << ", ";
+    }
+    stream << "]";
+    if (g < numGen - 1) stream << "; ";
+  }
+}
+
+/**
+ * @ingroup multi_filtration
+ *
+ * @private
+ */
+template <class StoragePolicy, class F>
+std::ostream &_write_filtration_value(std::ostream &stream, const StoragePolicy &f, F&& write_generators) {
+  using size_type = typename StoragePolicy::size_type;
+  const size_type numGen = f.num_generators();
+  const size_type numParam = f.num_parameters();
+
+  stream << "( k = " << numGen << " ) ( p = " << numParam << " ) [ ";
+  std::forward<F>(write_generators)(stream, f, numGen, numParam);
+  stream << " ]";
+
+  return stream;
+}
+
+/**
+ * @ingroup multi_filtration
+ *
+ * @private
+ */
+template <class StoragePolicy>
+void _read_generators(std::istream &stream, StoragePolicy &f, typename StoragePolicy::size_type numGen,
+                               typename StoragePolicy::size_type numParam) {
+  using size_type = typename StoragePolicy::size_type;
+  using value_type = typename StoragePolicy::value_type;
+
+  if (numGen == 0) return;
+  char delimiter;
+  for (size_type g = 0; g < numGen; ++g) {
+    stream >> delimiter;  // [
+    for (size_type p = 0; p < numParam; ++p) {
+      f(g, p) = detail::_get_value<value_type>(stream);
+      if (!stream.good())
+        throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+      if (p < numParam - 1) stream >> delimiter;  // ,
+    }
+    stream >> delimiter;  // ]
+    if (g < numGen - 1) stream >> delimiter;  // ;
+  }
+}
+
+/**
+ * @ingroup multi_filtration
+ *
+ * @private
+ */
+template <class StoragePolicy, class F>
+std::istream &_read_filtration_value(std::istream &stream, StoragePolicy &f, F &&read_generators) {
+  using size_type = typename StoragePolicy::size_type;
+  size_type numGen;
+  size_type numParam;
+  char delimiter;
+  stream >> delimiter;  // (
+  stream >> delimiter;  // k
+  stream >> delimiter;  // =
+  if (delimiter != '=')
+    throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+  stream >> numGen;
+  if (!stream.good())
+    throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+  stream >> delimiter;  // )
+  stream >> delimiter;  // (
+  stream >> delimiter;  // p
+  stream >> delimiter;  // =
+  stream >> numParam;
+  if (!stream.good())
+    throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+  f = StoragePolicy(numParam, 0);
+  f.set_num_generators(numGen, 0);
+  stream >> delimiter;  // )
+  stream >> delimiter;  // [
+  if (delimiter != '[')
+    throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+  std::forward<F>(read_generators)(stream, f, numGen, numParam);
+  stream >> delimiter;  // ]
+  if (delimiter != ']')
+    throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
+
+  return stream;
+}
+
 }  // namespace detail
 
 }  // namespace multi_filtration

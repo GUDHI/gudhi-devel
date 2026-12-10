@@ -9,6 +9,7 @@
  */
 
 #include <cassert>
+#include <iostream>
 #include <initializer_list>
 
 #include <gudhi/Simplex_tree.h>

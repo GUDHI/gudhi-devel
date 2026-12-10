@@ -81,7 +81,7 @@ inline const char *deserialize_value_from_char_buffer(std::pair<T1, T2> &pair, c
 
 
 template <typename T, class = std::enable_if_t<std::is_arithmetic_v<T>>>
-inline std::size_t get_serialization_size_of([[maybe_unused]] T value);
+constexpr std::size_t get_serialization_size_of([[maybe_unused]] T value);
 template <typename T>
 inline std::size_t get_serialization_size_of(const std::vector<T> &range);
 template <typename T1, typename T2>
@@ -108,7 +108,7 @@ inline const char *deserialize_value_from_char_buffer(T &value, const char *star
 }
 
 template <typename T, class>
-inline std::size_t get_serialization_size_of([[maybe_unused]] T value) {
+constexpr std::size_t get_serialization_size_of([[maybe_unused]] T value) {
   return sizeof(T);
 }
 

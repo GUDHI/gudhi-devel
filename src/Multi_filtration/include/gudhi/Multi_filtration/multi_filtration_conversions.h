@@ -35,6 +35,28 @@ namespace Gudhi {
 
 namespace multi_filtration {
 
+namespace detail {
+
+// Other has to be either Flat_array_filtration or Nested_array_filtration
+template <typename U, bool Co = false, class Other>
+inline Degree_bifiltration<U> _as_degree_bifiltration(const Other& f) {
+  if (f.num_parameters() != 2) throw std::invalid_argument("Cannot convert a non-bifiltration to a bifiltration.");
+
+  typename Other::value_type maxIndex = 0;
+  for (std::size_t g = 0; g < f.num_generators(); ++g) {
+    maxIndex = maxIndex < f(g, 1) ? f(g, 1) : maxIndex;
+  }
+
+  std::vector<U> values(maxIndex + 1,
+                        Co ? Degree_bifiltration<U>::template T_m_inf<> : Degree_bifiltration<U>::template T_inf<>);
+  for (std::size_t g = 0; g < f.num_generators(); ++g) {
+    values[f(g, 1)] = f(g, 0);
+  }
+  return Degree_bifiltration<U>(std::move(values), 2);
+}
+
+}  // namespace detail
+
 /**
  * @ingroup multi_filtration
  *
@@ -42,7 +64,7 @@ namespace multi_filtration {
  * It is assumed that the given value is simplified (i.e. minimal and ordered lexicographically). It is also assumed
  * that the given value has the right format for the chosen output type for de default constructor. E.g.,
  * if `OutStoragePolicy` is @ref Degree_bifiltration, then the number of parameters are 2, shift/step are assumed
- * to be 0/1 etc.
+ * to be 0/1 etc. The behaviour is undefined otherwise.
  *
  * @tparam OutStoragePolicy New @ref StoragePolicy. Has to be either
  * @ref Gudhi::multi_filtration::Flat_array_filtration,
@@ -62,18 +84,7 @@ inline OutStoragePolicy as_type(const Flat_array_filtration<T>& f) {
     const auto& values = f.get_underlying_container();
     return OutStoragePolicy(values.begin(), values.end(), f.num_parameters());
   } else if constexpr (std::is_same_v<OutStoragePolicy, Degree_bifiltration<U> >) {
-    if (f.num_parameters() != 2) throw std::invalid_argument("Cannot convert a non-bifiltration to a bifiltration.");
-
-    T maxIndex = 0;
-    for (std::size_t g = 0; g < f.num_generators(); ++g) {
-      maxIndex = maxIndex < f(g, 1) ? f(g, 1) : maxIndex;
-    }
-
-    std::vector<U> values(maxIndex + 1, Co ? OutStoragePolicy::template T_m_inf<> : OutStoragePolicy::template T_inf<>);
-    for (std::size_t g = 0; g < f.num_generators(); ++g) {
-      values[f(g, 1)] = f(g, 0);
-    }
-    return OutStoragePolicy(std::move(values), 2);
+    return detail::_as_degree_bifiltration<U, Co>(f);
   } else {
     throw std::invalid_argument("Given out multi filtration value is not available.");
   }
@@ -86,7 +97,7 @@ inline OutStoragePolicy as_type(const Flat_array_filtration<T>& f) {
  * It is assumed that the given value is simplified (i.e. minimal and ordered lexicographically). It is also assumed
  * that the given value has the right format for the chosen output type for de default constructor. E.g.,
  * if `OutStoragePolicy` is @ref Degree_bifiltration, then the number of parameters are 2, shift/step are assumed
- * to be 0/1 etc.
+ * to be 0/1 etc. The behaviour is undefined otherwise.
  *
  * @tparam OutStoragePolicy New @ref StoragePolicy. Has to be either
  * @ref Gudhi::multi_filtration::Flat_array_filtration,
@@ -118,18 +129,7 @@ inline OutStoragePolicy as_type(const Nested_array_filtration<T>& f) {
     }
     return Nested_array_filtration<U>(std::move(out), f.num_parameters());
   } else if constexpr (std::is_same_v<OutStoragePolicy, Degree_bifiltration<U> >) {
-    if (f.num_parameters() != 2) throw std::invalid_argument("Cannot convert a non-bifiltration to a bifiltration.");
-
-    T maxIndex = 0;
-    for (std::size_t g = 0; g < f.num_generators(); ++g) {
-      maxIndex = maxIndex < f(g, 1) ? f(g, 1) : maxIndex;
-    }
-
-    std::vector<U> values(maxIndex + 1, Co ? OutStoragePolicy::template T_m_inf<> : OutStoragePolicy::template T_inf<>);
-    for (std::size_t g = 0; g < f.num_generators(); ++g) {
-      values[f(g, 1)] = f(g, 0);
-    }
-    return OutStoragePolicy(std::move(values), 2);
+    return detail::_as_degree_bifiltration<U, Co>(f);
   } else {
     throw std::invalid_argument("Given out multi filtration value is not available.");
   }
@@ -160,9 +160,18 @@ inline OutStoragePolicy as_type(const Degree_bifiltration<T>& f) {
     res.set_mapping(f.get_shift(), f.get_step());
     return res;
   } else {
-    auto gen_index = [&f](std::size_t i) {
+    // has to correspond to Multi_parameter_filtration_value::_get_default_null_value()
+    // but for simplicity reasons it is copied here.
+    // TODO: find an easy (not worth much trouble) solution which avoids maintaining both
+    constexpr auto null_value = []() {
+      return Co ? Degree_bifiltration<T>::template T_m_inf<> : Degree_bifiltration<T>::template T_inf<>;
+    };
+
+    std::size_t end = f.num_generators();
+
+    auto gen_index = [&end](std::size_t i) {
       if constexpr (Co) {
-        return f.num_generators() - 1 - i;
+        return end - 1 - i;
       } else {
         return i;
       }
@@ -185,15 +194,17 @@ inline OutStoragePolicy as_type(const Degree_bifiltration<T>& f) {
       if (f(i, 0) == f(j, 0)) return f(i, 1) < f(j, 1);  // f(i, 1) and f(j, 1) cannot be equal for i != j
       return f(i, 0) < f(j, 0);
     });
+    while (end > 0 && f(order[end - 1], 0) == null_value()) --end;
+    if (end == 0) return OutStoragePolicy(2, null_value());
 
     if constexpr (std::is_same_v<OutStoragePolicy, Flat_array_filtration<U> >) {
       std::vector<U> values;
-      values.reserve(f.num_generators() * 2);
+      values.reserve(end * 2);
       std::size_t g = order[gen_index(0)];
       T threshold = f(g, 1);
       values.push_back(f(g, 0));
       values.push_back(threshold);
-      for (std::size_t i = 1; i < f.num_generators(); ++i) {
+      for (std::size_t i = 1; i < end; ++i) {
         g = order[gen_index(i)];
         if (strictly_dominates(threshold, f(g, 1))) {
           threshold = f(g, 1);
@@ -213,11 +224,11 @@ inline OutStoragePolicy as_type(const Degree_bifiltration<T>& f) {
       return OutStoragePolicy(std::move(values), 2);
     } else if constexpr (std::is_same_v<OutStoragePolicy, Nested_array_filtration<U> >) {
       std::vector<std::vector<U> > values;
-      values.reserve(f.num_generators());
+      values.reserve(end);
       std::size_t g = order[gen_index(0)];
       U threshold = f(g, 1);
       values.emplace_back(std::vector<U>{static_cast<U>(f(g, 0)), threshold});
-      for (std::size_t i = 1; i < f.num_generators(); ++i) {
+      for (std::size_t i = 1; i < end; ++i) {
         g = order[gen_index(i)];
         if (strictly_dominates(threshold, f(g, 1))) {
           threshold = f(g, 1);

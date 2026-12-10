@@ -1527,7 +1527,6 @@ void test_friends_shifted() {
 
   std::vector<std::vector<int>> grid = {{0, 3, 6, 9}, {0, 1, 2, 3}, {0, 4, 8, 16}};
   auto res = compute_coordinates_in_grid(f, grid);
-  std::cout << res << "\n";
   BOOST_CHECK_EQUAL(res.num_parameters(), 2);
   BOOST_CHECK_EQUAL(res.num_generators(), 3);
   BOOST_CHECK_EQUAL(f.num_parameters(), 2);
@@ -1540,7 +1539,6 @@ void test_friends_shifted() {
   BOOST_CHECK_EQUAL(res(2, 1), 3);
 
   res = evaluate_coordinates_in_grid(res, grid);
-  std::cout << res << "\n";
   BOOST_CHECK_EQUAL(res.num_parameters(), 2);
   BOOST_CHECK_EQUAL(res.num_generators(), 3);
   BOOST_CHECK_EQUAL(res(0, 0), 0);
@@ -1827,6 +1825,24 @@ void test_conversions(T shift, T step) {
   test_simplified_value(f2);
   test_value2(f2.template as_type<Degree_bifiltration<T>>());
   test_value2(f2.template as_type<Degree_bifiltration<T_alt>>());
+
+  auto test_value3 = [](const auto& f) {
+    BOOST_CHECK_EQUAL(f.num_parameters(), 2);
+    BOOST_CHECK_EQUAL(f.num_generators(), 1);
+    BOOST_CHECK_EQUAL(f(0, 0), 5);
+    BOOST_CHECK_EQUAL(f(0, 1), 1);
+  };
+
+  v = {5, 1};
+  Multi_parameter_filtration_value<Flat_array_filtration<T>> f3(v.begin(), v.end());
+  test_value3(f3);
+  auto f4 = f3.template as_type<Degree_bifiltration<T>>();
+  test_value3(f4.template as_type<Flat_array_filtration<T>>());
+
+  Multi_parameter_filtration_value<Nested_array_filtration<T>> f5(v.begin(), v.end());
+  test_value3(f5);
+  auto f6 = f5.template as_type<Degree_bifiltration<T>>();
+  test_value3(f6.template as_type<Nested_array_filtration<T>>());
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(degree_rips_bifiltration_converters, T, list_of_tested_variants) {
@@ -1908,6 +1924,24 @@ void test_conversions_co(T shift, T step) {
   test_simplified_value(f2);
   test_value2(f2.template as_type<Degree_bifiltration<T>>());
   test_value2(f2.template as_type<Degree_bifiltration<T_alt>>());
+
+  auto test_value3 = [](const auto& f) {
+    BOOST_CHECK_EQUAL(f.num_parameters(), 2);
+    BOOST_CHECK_EQUAL(f.num_generators(), 1);
+    BOOST_CHECK_EQUAL(f(0, 0), 5);
+    BOOST_CHECK_EQUAL(f(0, 1), 1);
+  };
+
+  v = {5, 1};
+  Multi_parameter_filtration_value<Flat_array_filtration<T>, true> f3(v.begin(), v.end());
+  test_value3(f3);
+  auto f4 = f3.template as_type<Degree_bifiltration<T>>();
+  test_value3(f4.template as_type<Flat_array_filtration<T>>());
+
+  Multi_parameter_filtration_value<Nested_array_filtration<T>, true> f5(v.begin(), v.end());
+  test_value3(f5);
+  auto f6 = f5.template as_type<Degree_bifiltration<T>>();
+  test_value3(f6.template as_type<Nested_array_filtration<T>>());
 }
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(degree_rips_bifiltration_converters_co, T, list_of_tested_variants) {

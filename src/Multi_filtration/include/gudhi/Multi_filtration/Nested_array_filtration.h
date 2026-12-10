@@ -19,8 +19,13 @@
 
 #include <cstddef>      //std::size_t
 #include <limits>       //std::numerical_limits
+#include <stdexcept>    //std::invalid_argument
+#include <iterator>     //std::distance
+#include <ostream>      //std::ostream
+#include <istream>      //std::istream
 #include <type_traits>  //std::is_arithmetic
 #include <algorithm>    //std::sort
+#include <cmath>        //std::min
 #include <vector>
 
 #include <gudhi/Debug_utils.h>
@@ -55,6 +60,40 @@ class Nested_array_filtration {
  private:
   using Generator = std::vector<T>;
 
+  class Const_iterator {
+   public:
+    using iterator_category = std::forward_iterator_tag;
+    using value_type = T;
+    using difference_type = std::ptrdiff_t;
+    using pointer = const T *;
+    using reference = T;  // by value like const_reference below
+
+    Const_iterator() : data_(nullptr), i_(0), stride_(1) {}
+
+    Const_iterator(const std::vector<T> &vec, std::size_t n, std::size_t i)
+        : data_(vec.data()), i_(i), stride_(vec.size() < n ? 0 : 1) {}
+
+    T operator*() const { return data_[i_ * stride_]; }
+
+    Const_iterator &operator++() {
+      ++i_;
+      return *this;
+    }
+    Const_iterator operator++(int) {
+      auto t = *this;
+      ++i_;
+      return t;
+    }
+
+    friend bool operator==(const Const_iterator &a, const Const_iterator &b) { return a.i_ == b.i_; }
+    friend bool operator!=(const Const_iterator &a, const Const_iterator &b) { return !(a == b); }
+
+   private:
+    const T *data_;
+    std::size_t i_;
+    std::size_t stride_;  // 0 => always vec[0], 1 => vec[i]
+  };
+
  public:
   using value_type = T;                                       /**< `T` */
   using Underlying_container = std::vector<Generator>;        /**< std::vector<std::vector<T> > */
@@ -63,8 +102,7 @@ class Nested_array_filtration {
   using const_reference = value_type;                         /**< @ref value_type */
   using iterator =
       typename Underlying_container::value_type::iterator;    /**< LegacyRandomAccessIterator Iterator type. */
-  using const_iterator =
-      typename Underlying_container::value_type::const_iterator; /**< LegacyRandomAccessIterator Const iterator type. */
+  using const_iterator = Const_iterator;                      /**< Const LegacyForwardIterator iterator type. */
   template <typename U>
   using As_type = Nested_array_filtration<U>;                 /**< Nested_array_filtration\<U\> */
 
@@ -157,7 +195,7 @@ class Nested_array_filtration {
     GUDHI_CHECK(g < generators_.size(), std::out_of_range("First index out of bound."));
     GUDHI_CHECK(p < numberOfParameters_, std::out_of_range("Second index out of bound."));
     GUDHI_CHECK(!generators_[g].empty(), std::logic_error("Operator() cannot be called on NaN value."));
-    if (generators_[g].size() < numberOfParameters_) generators_[g].resize(numberOfParameters_, generators_[g][0]);
+    _resize_if_necessary(generators_[g]);
     return generators_[g][p];
   }
 
@@ -171,22 +209,25 @@ class Nested_array_filtration {
 
   iterator begin(size_type g) {
     GUDHI_CHECK(g < generators_.size(), std::out_of_range("Generator index out of bound."));
+    _resize_if_necessary(generators_[g]);
     return generators_[g].begin();
   }
 
   iterator end(size_type g) {
     GUDHI_CHECK(g < generators_.size(), std::out_of_range("Generator index out of bound."));
+    _resize_if_necessary(generators_[g]);
     return generators_[g].end();
   }
 
   const_iterator begin(size_type g) const {
     GUDHI_CHECK(g < generators_.size(), std::out_of_range("Generator index out of bound."));
-    return generators_[g].begin();
+    GUDHI_CHECK(!generators_[g].empty(), std::runtime_error("Generator should never stay empty."));
+    return const_iterator(generators_[g], numberOfParameters_, 0);
   }
 
   const_iterator end(size_type g) const {
     GUDHI_CHECK(g < generators_.size(), std::out_of_range("Generator index out of bound."));
-    return generators_[g].end();
+    return const_iterator(generators_[g], numberOfParameters_, numberOfParameters_);
   }
 
   void reserve(size_type number_of_generators) { generators_.reserve(number_of_generators); }
@@ -301,17 +342,14 @@ class Nested_array_filtration {
    * @brief Outstream operator.
    */
   friend std::ostream &operator<<(std::ostream &stream, const Nested_array_filtration &f) {
-    stream << "( k = " << f.num_generators() << " ) ( p = " << f.num_parameters() << " ) [ ";
-    for (const Generator &g : f.generators_) {
-      stream << "[";
-      for (value_type v : g) {
-        stream << v << ", ";
-      }
-      stream << "]; ";
-    }
-    stream << " ]";
+    return detail::_write_filtration_value(stream, f, detail::_write_generators<Nested_array_filtration>);
+  }
 
-    return stream;
+  /**
+   * @brief Instream operator.
+   */
+  friend std::istream &operator>>(std::istream &stream, Nested_array_filtration &f) {
+    return detail::_read_filtration_value(stream, f, detail::_read_generators<Nested_array_filtration>);
   }
 
   friend char *serialize_value_to_char_buffer(const Nested_array_filtration &value, char *start) {
@@ -361,6 +399,10 @@ class Nested_array_filtration {
     } else {
       return g.empty();
     }
+  }
+
+  void _resize_if_necessary(Generator &g) {
+    if (g.size() < numberOfParameters_) g.resize(numberOfParameters_, g[0]);
   }
 };
 

@@ -24,6 +24,7 @@
 #include <cstring>      //memcpy
 #include <iterator>     //std::distance
 #include <ostream>      //std::ostream
+#include <istream>      //std::istream
 #include <limits>       //std::numerical_limits
 #include <stdexcept>    //std::logic_error
 #include <type_traits>  //std::is_arithmetic
@@ -154,11 +155,11 @@ class Multi_parameter_filtration_value {
 
   /**
    * @brief Default constructor. Builds filtration value with one generator and given number of parameters.
-   * If Co is false, all values are at +inf, if Co is true, all values are at -inf.
+   * If Co is false, all values are at -inf, if Co is true, all values are at +inf.
    *
    * @param numberOfParameters If negative, takes the default value instead. Default value: 2.
    */
-  Multi_parameter_filtration_value(int numberOfParameters = 2)
+  explicit Multi_parameter_filtration_value(int numberOfParameters = 2)
       : generators_(numberOfParameters < 0 ? 2 : numberOfParameters, _get_default_value()) {}
 
   /**
@@ -467,6 +468,7 @@ class Multi_parameter_filtration_value {
 
   /**
    * @brief Returns the number of generators in the filtration value, i.e. the criticality of the element.
+   * If @ref is_nan is true, there is no guarantee on the value.
    */
   constexpr size_type num_generators() const {
     if constexpr (Ensure1Criticality) {
@@ -576,7 +578,7 @@ class Multi_parameter_filtration_value {
       for (size_type p = 0U; p < a.num_parameters(); ++p) {
         if constexpr (inverse) p = a.num_parameters() - 1 - p;
         if (detail::_is_nan(a(gA, p)) && !detail::_is_nan(b(gB, p))) return false;
-        if (detail::_is_nan(b(gB, p))) return true;
+        if (!detail::_is_nan(a(gA, p)) && detail::_is_nan(b(gB, p))) return true;
         if (a(gA, p) < b(gB, p)) return true;
         if (b(gB, p) < a(gA, p)) return false;
         if constexpr (inverse) p = a.num_parameters() - 1 - p;
@@ -1880,21 +1882,31 @@ class Multi_parameter_filtration_value {
    * value. The ranges correspond to the possible values of the parameters, ordered by increasing value, forming
    * therefore all together a 2D grid.
    *
+   * Note that if @ref StoragePolicy::has_an_implicit_axis is true, the values at that fixed parameter will not change
+   * from the projection.
+   *
    * @tparam OneDimArray A range of values \f$ U \f$ convertible into `T`. Has to implement
    * a begin, end and operator[] method and a `value_type` definition equal to \f$ U \f$.
    * @param grid Vector of @p OneDimArray with size at least number of filtration parameters. Each array has to be
    * ordered by increasing value.
-   * @param coordinate If true, the values are set to the coordinates of the projection in the grid. If false,
-   * the values are set to the values at the coordinates of the projection.
+   * @param coordinate If true, the values are set to the coordinates of the projection in the grid (and are not
+   * simplified). If false, the values are set to the values at the coordinates of the projection.
    */
   template <typename OneDimArray>
   void project_onto_grid(const std::vector<OneDimArray> &grid, bool coordinate = true) {
+    using U = typename OneDimArray::value_type;
+
     GUDHI_CHECK(
         grid.size() >= num_parameters(),
         std::invalid_argument("The grid should not be smaller than the number of parameters in the filtration value."));
 
     auto project_generator_value = [&](value_type &val, const OneDimArray &filtration) -> void {
-      auto v = static_cast<typename OneDimArray::value_type>(val);
+      if (detail::_is_nan(val) || val == T_inf) return;
+      if (val == T_m_inf) {
+        val = coordinate ? 0 : static_cast<value_type>(filtration[0]);
+        return;
+      }
+      U v = static_cast<U>(val);
       std::size_t d = std::distance(filtration.begin(), std::lower_bound(filtration.begin(), filtration.end(), v));
       if (d == filtration.size()) {
         val = coordinate ? static_cast<value_type>(d) : T_inf;
@@ -1926,6 +1938,10 @@ class Multi_parameter_filtration_value {
         });
       });
       // TODO: simplify also in case of coordinate == true ?
+      // the class looses it's meaning as filtration value when it just contain coordinates (mostly useful for
+      // differentiation in ML pipelines) so the user could prefer no simplification to keep a correspondence for
+      // example. but at the same time, as the rows of the grid are ordered by increasing value, a simplified coordinate
+      // version should still hold the same properties? To see with usage.
       if (!coordinate && num_generators() > 1) {
         if constexpr (StoragePolicy::has_minimal_set_representation)
           simplify();
@@ -2037,6 +2053,9 @@ class Multi_parameter_filtration_value {
    * value. The ranges correspond to the possible values of the parameters, ordered by increasing value, forming
    * therefore all together a 2D grid.
    *
+   * Note that if @ref StoragePolicy::has_an_implicit_axis is true, the values at that fixed parameter will not change
+   * from the projection.
+   *
    * @tparam OutValue Signed arithmetic type. Default value: std::int32_t.
    * @tparam RandomAccessArray A range of values \f$ U \f$ convertible into `T`. Has to implement
    * a begin, end and operator[] method and a `value_type` definition equal to \f$ U \f$.
@@ -2138,21 +2157,7 @@ class Multi_parameter_filtration_value {
    * @brief Outstream operator.
    */
   friend std::ostream &operator<<(std::ostream &stream, const Multi_parameter_filtration_value &f) {
-    const size_type num_gen = f.num_generators();
-    const size_type num_param = f.num_parameters();
-
-    stream << "( k = " << num_gen << " ) ( p = " << num_param << " ) [ ";
-    for (size_type g = 0; g < num_gen; ++g) {
-      stream << "[";
-      for (size_type p = 0; p < num_param; ++p) {
-        stream << f(g, p);
-        if (p < num_param - 1) stream << ", ";
-      }
-      stream << "]";
-      if (g < num_gen - 1) stream << "; ";
-    }
-    stream << " ]";
-
+    stream << f.get_underlying_policy();
     return stream;
   }
 
@@ -2160,44 +2165,7 @@ class Multi_parameter_filtration_value {
    * @brief Instream operator.
    */
   friend std::istream &operator>>(std::istream &stream, Multi_parameter_filtration_value &f) {
-    size_type num_gen;
-    size_type num_param;
-    char delimiter;
-    stream >> delimiter;  // (
-    stream >> delimiter;  // k
-    stream >> delimiter;  // =
-    if (delimiter != '=')
-      throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-    stream >> num_gen;
-    if (!stream.good())
-      throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-    stream >> delimiter;  // )
-    stream >> delimiter;  // (
-    stream >> delimiter;  // p
-    stream >> delimiter;  // =
-    stream >> num_param;
-    if (!stream.good())
-      throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-    f = Multi_parameter_filtration_value(num_param);
-    f.generators_.set_num_generators(num_gen, _get_default_null_value());
-    stream >> delimiter;  // )
-    stream >> delimiter;  // [
-    if (delimiter != '[')
-      throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-    if (num_gen == 0) return stream;
-    for (size_type i = 0; i < num_gen; ++i) {
-      stream >> delimiter;  // [
-      for (size_type j = 0; j < num_param; ++j) {
-        f(i, j) = detail::_get_value<value_type>(stream);
-        if (!stream.good())
-          throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-        stream >> delimiter;  // , or last ]
-      }
-      stream >> delimiter;  // ; or last ]
-    }
-    if (delimiter != ']')
-      throw std::invalid_argument("Invalid incoming stream format for Multi_parameter_filtration_value.");
-
+    stream >> f.get_underlying_policy();
     return stream;
   }
 

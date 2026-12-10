@@ -21,7 +21,9 @@
 #include <cmath>        //std::isnan, std::min, std::abs
 #include <cstddef>      //std::size_t
 #include <cstring>      //memcpy
+#include <stdexcept>    //std::invalid_argument
 #include <ostream>      //std::ostream
+#include <istream>      //std::istream
 #include <limits>       //std::numerical_limits
 #include <type_traits>  //std::is_arithmetic
 #include <utility>      //std::swap, std::move
@@ -304,10 +306,11 @@ class Flat_array_filtration {
     for (size_type i = 0; i < numGen; ++i) oldToNew[newToOld[i]] = i;
 
     for (size_type i = 0; i < num_generators(); ++i) {
-      size_type j = oldToNew[i];
+      size_type j = newToOld[i];
       if (j != i) {
         swap_generators(i, j);
         std::swap(oldToNew[i], oldToNew[j]);
+        std::swap(newToOld[i], newToOld[oldToNew[j]]);
       }
     }
   }
@@ -323,17 +326,18 @@ class Flat_array_filtration {
     }
   }
 
+  /**
+   * @brief Outstream operator.
+   */
   friend std::ostream &operator<<(std::ostream &stream, const Flat_array_filtration &f) {
-    const size_type num_gen = f.num_generators();
-    const size_type num_param = f.num_parameters();
+    return detail::_write_filtration_value(stream, f, detail::_write_generators<Flat_array_filtration>);
+  }
 
-    stream << "( k = " << num_gen << " ) ( p = " << num_param << " ) [ ";
-    for (size_type i = 0; i < f.generators_.size(); ++i) {
-      stream << f.generators_[i] << " ";
-    }
-    stream << "]";
-
-    return stream;
+  /**
+   * @brief Instream operator.
+   */
+  friend std::istream &operator>>(std::istream &stream, Flat_array_filtration &f) {
+    return detail::_read_filtration_value(stream, f, detail::_read_generators<Flat_array_filtration>);
   }
 
   friend char *serialize_value_to_char_buffer(const Flat_array_filtration &value, char *start) {

@@ -66,4 +66,9 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(multi_critical_filtration_io_operator, T, list_of_
   test_io<Multi_parameter_filtration_value<Nested_array_filtration<T>>, T>();
   std::clog << "Degree_bifiltration\n";
   test_io<Multi_parameter_filtration_value<Degree_bifiltration<T>>, T>();
+  std::clog << "Degree_bifiltration shifted\n";
+  std::vector<T> v = {0, 0, -2, 1, -1, 2, 0, 3};
+  Multi_parameter_filtration_value<Degree_bifiltration<T>> f(v.begin(), v.end(), 2);
+  f.get_underlying_policy().set_mapping(2, 3);
+  test_io_operator(f);  // f != f2 if mapping is not correctly read
 }

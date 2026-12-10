@@ -63,7 +63,7 @@ namespace multi_filtration {
  * and handle special values such as infinities and NaNs. It is a value representation utility: it does not, by itself,
  * compute persistent homology or a multi-parameter persistence module. It can instead be used by data structures and
  * algorithms that need to store multi-parameter filtration values. It is usable as filtration value in a
- * @ref Gudhi::Simplex_tree at it realizes the @ref FiltrationValue concept.
+ * @ref Gudhi::Simplex_tree as it realizes the @ref FiltrationValue concept.
  *
  * The first template argument of @ref Multi_parameter_filtration_value is a storage
  * policy. The module currently provides:

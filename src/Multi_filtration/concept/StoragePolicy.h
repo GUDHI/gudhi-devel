@@ -135,7 +135,7 @@ class StoragePolicy {
   /**
    * @brief Constructs a single generator with given number of parameters and all values at given value.
    */
-  StoragePolicy(size_type numberOfParameters, T value);
+  StoragePolicy(size_type numberOfParameters, value_type value);
 
   /**
    * @brief Constructs a single generator from the given range.
@@ -225,9 +225,6 @@ class StoragePolicy {
   /**
    * @brief Only necessary if @ref has_an_implicit_axis is true. Returns the failing value of
    * @ref get_generator_of_implicit_value.
-   *
-   * @tparam U
-   * @return constexpr U
    */
   template <typename U>
   static constexpr U null_value() noexcept;
@@ -277,7 +274,7 @@ class StoragePolicy {
   /**
    * @brief Returns begin const iterator to generator `g`.
    */
-  const_iterator begin(size_type g);
+  const_iterator begin(size_type g) const;
 
   /**
    * @brief Returns end const iterator to generator `g`.
@@ -295,7 +292,7 @@ class StoragePolicy {
   size_type num_parameters() const;
 
   /**
-   * @brief Returns the number of generators in the filtration value.
+   * @brief Returns the number of generators in the filtration value. If @ref is_nan is true, can return anything.
    */
   size_type num_generators() const;
 
@@ -437,6 +434,18 @@ class StoragePolicy {
    * @brief Returns the serialization size of the given filtration value.
    */
   friend std::size_t get_serialization_size_of(const StoragePolicy &value);
+
+  /**
+   * @brief Only necessary if @ref Multi_parameter_filtration_value needs to be used with `operator<<`.
+   * Note that if used for example with @ref Gudhi::Simplex_tree, the operator has to be compatible with `operator>>`.
+   */
+  friend std::ostream &operator<<(std::ostream &stream, const StoragePolicy &f);
+
+  /**
+   * @brief Only necessary if @ref Multi_parameter_filtration_value needs to be used with `operator>>`.
+   * Note that if used for example with @ref Gudhi::Simplex_tree, the operator has to be compatible with `operator<<`.
+   */
+  friend std::istream &operator>>(std::istream &stream, StoragePolicy &f);
 };
 
 /**
