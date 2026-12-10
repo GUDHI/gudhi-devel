@@ -434,6 +434,32 @@
  </tr>
 </table>
 
+### Persistence Steenrod modules
+
+<table>
+  <tr>
+    <td width="35%" rowspan=2>
+      \image html "steenrod_barcode.png"
+    </td>
+    <td width="50%">
+    Steenrod barcodes extend the ordinary mod 2 persistence barcode of a filtered simplicial complex using the
+    Steenrod squares Sq\f$^k\f$ over \f$\mathbb{F}_2\f$, and can tell apart filtrations that ordinary persistence
+    cannot.
+    The implementation follows \cite lupo2022persistencesteenrod and \cite medina2023cupifast.
+    </td>
+    <td width="15%">
+      <b>Author:</b> Anibal M. Medina-Mardones<br>
+      <b>Introduced in:</b> GUDHI 3.14.0<br>
+      <b>Copyright:</b> MIT<br>
+    </td>
+ </tr>
+ <tr>
+    <td colspan=2 height="25">
+    <b>User manual:</b> \ref steenrod_persistence
+    </td>
+ </tr>
+</table>
+
 ## Topological descriptors tools {#TopologicalDescriptorsTools}
 
 ### Bottleneck distance
