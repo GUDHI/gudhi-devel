@@ -152,7 +152,7 @@ jobs:
             cp -R sphinx /tmp/sphinx
       - store_artifacts:
           path: /tmp/sphinx/output.json
-          destination: sphinx
+          destination: output.json
       - save_cache:
           key: scikit_learn_data
           paths:
