@@ -149,7 +149,6 @@ jobs:
           command: |
             cd build/version/python
             make -j 2 sphinx_linkcheck
-            mv sphinx/output.txt sphinx/sphinx_linkcheck_output.txt 
             cp -R sphinx /tmp/sphinx
       - store_artifacts:
           path: /tmp/sphinx
