@@ -1,4 +1,4 @@
-name: Build and test macOS
+name: Build and test Windows
 
 on: [push, pull_request]
 
