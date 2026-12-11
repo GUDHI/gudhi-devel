@@ -28,7 +28,7 @@ endif()
 enable_testing()
 
 if(MSVC)
-  add_cxx_compiler_flag("/W3")
+  add_cxx_compiler_flag("/W3 /Zc:hiddenFriend")
 else()
   add_cxx_compiler_flag("-Wall")
   # Only for dev version
