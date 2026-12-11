@@ -420,10 +420,11 @@ workflows:
       - python_coverage:
           requires:
             - python
+      - doxygen
+      - bibliography
+  test_doc:
+    when: << pipeline.parameters.sphinx_check_links >>
+    jobs:
       - python_sphinx_check:
           requires:
             - python
-          when:
-            - << pipeline.parameters.sphinx_check_links >>
-      - doxygen
-      - bibliography
