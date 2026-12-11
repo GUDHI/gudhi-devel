@@ -50,7 +50,9 @@ As all the third parties are already installed (thanks to docker), the compilati
 * examples (C++)
 * tests (C++)
 * utils (C++)
-* python (including documentation and code coverage that are available in the artefacts; here the WITH_GUDHI_REMOTE_TEST option is enabled which adds datasets fetching test)
+* python (build and sphinx documentation as an artifact)
+* python coverage (unitary tests and code coverage report as an artifact; here the WITH_GUDHI_REMOTE_TEST option is enabled which adds datasets fetching test)
+* python sphinx check links (check all links from sphinx documentation and output.json as an artifact) - Must be triggered manually in circleCI interface, go to the pull request, select *Trigger pipeline*, in *parameters*, add a *Boolean* parameters named *sphinx_check_links* with a *true* value.
 
 (cf. `.circleci/config.yml`)
 

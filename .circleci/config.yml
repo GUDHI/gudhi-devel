@@ -1,4 +1,10 @@
 version: 2.1
+
+parameters:
+  sphinx_check_links:
+    type: boolean
+    default: false
+
 jobs:
   ### With all third parties
 
@@ -414,12 +420,10 @@ workflows:
       - python_coverage:
           requires:
             - python
-      - hold_python_sphinx_check:
-          type: approval
-          requires:
-            - python
       - python_sphinx_check:
           requires:
-            - hold_python_sphinx_check
+            - python
+          when:
+            - << pipeline.parameters.sphinx_check_links >>
       - doxygen
       - bibliography
