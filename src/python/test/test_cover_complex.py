@@ -5,7 +5,7 @@
     Copyright (C) 2018 Inria
 
     Modification(s):
-      - 2026/12 Cherith1222: Test MapperComplex.get_params colors round-trip
+      - 2026/12 Cherith1222: Test MapperComplex.get_params round-trip
 """
 
 
@@ -23,20 +23,20 @@ def test_empty_constructor():
 
 def test_mapper_complex_get_params():
     # BaseEstimator.get_params reads every constructor argument from an attribute.
+    # colors is a fit() argument only, so it is not a constructor parameter.
     params = MapperComplex().get_params()
-    assert params["colors"] is None
+    assert "colors" not in params
     assert params["input_type"] == "point cloud"
 
-    colors = np.array([[0.0, 1.0], [2.0, 3.0]])
-    configured = MapperComplex(colors=colors)
-    assert np.array_equal(configured.get_params()["colors"], colors)
+    configured = MapperComplex(input_type="distance matrix")
+    assert configured.get_params()["input_type"] == "distance matrix"
 
     # deep=False keeps the nested clustering estimator as one argument.
     round_trip = MapperComplex(**configured.get_params(deep=False))
-    assert np.array_equal(round_trip.get_params()["colors"], colors)
+    assert round_trip.get_params()["input_type"] == "distance matrix"
 
-    updated = MapperComplex().set_params(colors=colors)
-    assert np.array_equal(updated.get_params()["colors"], colors)
+    updated = MapperComplex().set_params(input_type="distance matrix")
+    assert updated.get_params()["input_type"] == "distance matrix"
 
 
 def test_non_existing_file_read():
