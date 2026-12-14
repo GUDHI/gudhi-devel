@@ -360,7 +360,7 @@ If you do not need the filtration values, the boundary can also be obtained as
 :rtype:  Iterator over tuples(simplex, filtration)
           )doc")
       .def("get_simplices_by_dimension", &gsti::get_simplex_by_dimension_python_iterator, nb::arg("dimension"), R"doc(
-This function returns an iterator over the (simplices of the) from a given dimension.
+This function returns an iterator over the simplices of a given dimension.
 
 :param dimension: The dimension value.
 :type dimension: int
