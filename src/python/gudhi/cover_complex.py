@@ -5,7 +5,7 @@
 # Copyright (C) 2021 Inria
 #
 # Modification(s):
-#   - YYYY/MM Author: Description of the modification
+#   - 2026/12 Cherith1222: Remove the MapperComplex constructor colors argument so get_params works
 
 __license__ = "GPL v3"
 
@@ -335,7 +335,6 @@ class MapperComplex(CoverComplexPy):
         self,
         *,
         input_type="point cloud",
-        colors=None,
         min_points_per_node=0,
         filter_bnds=None,
         resolutions=None,

@@ -5,7 +5,7 @@
     Copyright (C) 2018 Inria
 
     Modification(s):
-      - YYYY/MM Author: Description of the modification
+      - 2026/12 Cherith1222: Test MapperComplex.get_params round-trip
 """
 
 
@@ -19,6 +19,24 @@ from sklearn.cluster import AgglomerativeClustering
 def test_empty_constructor():
     # Try to create an empty CoverComplex
     cover = CoverComplex()
+
+
+def test_mapper_complex_get_params():
+    # BaseEstimator.get_params reads every constructor argument from an attribute.
+    # colors is a fit() argument only, so it is not a constructor parameter.
+    params = MapperComplex().get_params()
+    assert "colors" not in params
+    assert params["input_type"] == "point cloud"
+
+    configured = MapperComplex(input_type="distance matrix")
+    assert configured.get_params()["input_type"] == "distance matrix"
+
+    # deep=False keeps the nested clustering estimator as one argument.
+    round_trip = MapperComplex(**configured.get_params(deep=False))
+    assert round_trip.get_params()["input_type"] == "distance matrix"
+
+    updated = MapperComplex().set_params(input_type="distance matrix")
+    assert updated.get_params()["input_type"] == "distance matrix"
 
 
 def test_non_existing_file_read():
