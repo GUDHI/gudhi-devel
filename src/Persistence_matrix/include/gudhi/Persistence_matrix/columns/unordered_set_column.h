@@ -33,6 +33,7 @@
 #endif
 
 #include <gudhi/Persistence_matrix/allocators/entry_constructors.h>
+#include <gudhi/Persistence_matrix/columns/column_utilities.h>
 
 namespace Gudhi {
 namespace persistence_matrix {
@@ -973,12 +974,7 @@ template <class Master_matrix>
 struct std::hash<Gudhi::persistence_matrix::Unordered_set_column<Master_matrix>> {
   std::size_t operator()(const Gudhi::persistence_matrix::Unordered_set_column<Master_matrix>& column) const
   {
-    // can't use Gudhi::persistence_matrix::hash_column because unordered
-    std::size_t seed = 0;
-    for (const auto& entry : column) {
-      seed ^= std::hash<unsigned int>()(entry.get_row_index() * static_cast<unsigned int>(entry.get_element()));
-    }
-    return seed;
+    return Gudhi::persistence_matrix::detail::_hash_unordered_column(column);
   }
 };
 

@@ -218,22 +218,22 @@ class Naive_vector_column : public Master_matrix::Row_access_option,
   Entry_constructor* entryPool_;
 
   template <class Column, class Entry_iterator, typename F1, typename F2, typename F3, typename F4>
-  friend void _generic_merge_entry_to_column(Column& targetColumn,
-                                             Entry_iterator& itSource,
-                                             typename Column::Column_support::iterator& itTarget,
+  friend void detail::_generic_merge_entry_to_column(Column& targetColumn,
+                                                     Entry_iterator& itSource,
+                                                     typename Column::Column_support::iterator& itTarget,
+                                                     F1&& process_target,
+                                                     F2&& process_source,
+                                                     F3&& update_target1,
+                                                     F4&& update_target2,
+                                                     bool& pivotIsZeroed);
+  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
+  friend bool detail::_generic_add_to_column(const Entry_range& source,
+                                             Column& targetColumn,
                                              F1&& process_target,
                                              F2&& process_source,
                                              F3&& update_target1,
                                              F4&& update_target2,
-                                             bool& pivotIsZeroed);
-  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
-  friend bool _generic_add_to_column(const Entry_range& source,
-                                     Column& targetColumn,
-                                     F1&& process_target,
-                                     F2&& process_source,
-                                     F3&& update_target1,
-                                     F4&& update_target2,
-                                     F5&& finish_target);
+                                             F5&& finish_target);
 
   void _delete_entry(Entry* entry);
   void _delete_entry(typename Column_support::iterator& it);
@@ -922,7 +922,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_add(const Entry_range&
   Column_support newColumn;
   newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
-  auto pivotIsZeroed = _generic_add_to_column(
+  auto pivotIsZeroed = detail::_generic_add_to_column(
       column,
       *this,
       [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
@@ -972,7 +972,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_target_and_ad
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
     auto prep = Master_matrix::prepare_multiplier(val, *operators_);
-    auto pivotIsZeroed = _generic_add_to_column(
+    auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
         [&](Entry* entryTarget) {
@@ -1026,7 +1026,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_source_and_ad
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
     auto prep = Master_matrix::prepare_multiplier(val, *operators_);
-    auto pivotIsZeroed = _generic_add_to_column(
+    auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
@@ -1070,7 +1070,7 @@ template <class Master_matrix, class Support>
 struct std::hash<Gudhi::persistence_matrix::Naive_vector_column<Master_matrix, Support> > {
   std::size_t operator()(const Gudhi::persistence_matrix::Naive_vector_column<Master_matrix, Support>& column) const
   {
-    return Gudhi::persistence_matrix::hash_column(column);
+    return Gudhi::persistence_matrix::detail::_hash_ordered_column(column);
   }
 };
 

@@ -20,13 +20,18 @@
 #include <cstddef>
 #include <stdexcept>
 
+#ifdef PM_GMP_FOUND
+#include <gmpxx.h>
+#endif
+
 #include <gudhi/persistence_matrix_options.h>
 
 namespace Gudhi {
 namespace persistence_matrix {
+namespace detail {
 
 template <class Entry, typename Entry_iterator>
-Entry* _get_entry(const Entry_iterator& itTarget)
+inline Entry* _get_entry(const Entry_iterator& itTarget)
 {
   if constexpr (Entry::Master::Option_list::column_type == Column_types::INTRUSIVE_LIST ||
                 Entry::Master::Option_list::column_type == Column_types::INTRUSIVE_SET) {
@@ -38,14 +43,14 @@ Entry* _get_entry(const Entry_iterator& itTarget)
 
 // works only for ordered columns
 template <class Column, class Entry_iterator, typename F1, typename F2, typename F3, typename F4>
-void _generic_merge_entry_to_column(Column& targetColumn,
-                                    Entry_iterator& itSource,
-                                    typename Column::Column_support::iterator& itTarget,
-                                    F1&& process_target,
-                                    F2&& process_source,
-                                    [[maybe_unused]] F3&& update_target1,
-                                    [[maybe_unused]] F4&& update_target2,
-                                    bool& pivotIsZeroed)
+inline void _generic_merge_entry_to_column(Column& targetColumn,
+                                           Entry_iterator& itSource,
+                                           typename Column::Column_support::iterator& itTarget,
+                                           F1&& process_target,
+                                           F2&& process_source,
+                                           [[maybe_unused]] F3&& update_target1,
+                                           [[maybe_unused]] F4&& update_target2,
+                                           bool& pivotIsZeroed)
 {
   typename Column::Entry* targetEntry = _get_entry<typename Column::Entry>(itTarget);
 
@@ -81,13 +86,13 @@ void _generic_merge_entry_to_column(Column& targetColumn,
 
 // works only for ordered columns
 template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
-bool _generic_add_to_column(const Entry_range& source,
-                            Column& targetColumn,
-                            F1&& process_target,
-                            F2&& process_source,
-                            F3&& update_target1,
-                            F4&& update_target2,
-                            F5&& finish_target)
+inline bool _generic_add_to_column(const Entry_range& source,
+                                   Column& targetColumn,
+                                   F1&& process_target,
+                                   F2&& process_source,
+                                   F3&& update_target1,
+                                   F4&& update_target2,
+                                   F5&& finish_target)
 {
   bool pivotIsZeroed = false;
 
@@ -116,7 +121,7 @@ bool _generic_add_to_column(const Entry_range& source,
 }
 
 template <class Column, class Entry_range>
-bool _add_to_column(const Entry_range& source, Column& targetColumn)
+inline bool _add_to_column(const Entry_range& source, Column& targetColumn)
 {
   return _generic_add_to_column(
       source,
@@ -134,9 +139,9 @@ bool _add_to_column(const Entry_range& source, Column& targetColumn)
 }
 
 template <class Column, class Entry_range>
-bool _multiply_target_and_add_to_column(const typename Column::Field_element& val,
-                                        const Entry_range& source,
-                                        Column& targetColumn)
+inline bool _multiply_target_and_add_to_column(const typename Column::Field_element& val,
+                                               const Entry_range& source,
+                                               Column& targetColumn)
 {
   if (val == Column::Field_operators::get_additive_identity()) {
     if constexpr (Column::Master::isNonBasic && !Column::Master::Option_list::is_of_boundary_type) {
@@ -180,14 +185,14 @@ bool _multiply_target_and_add_to_column(const typename Column::Field_element& va
           }
         });
   } else {
-    return false; // we should never arrive here, just to suppress the warning
+    return false;  // we should never arrive here, just to suppress the warning
   }
 }
 
 template <class Column, class Entry_range>
-bool _multiply_source_and_add_to_column(const typename Column::Field_element& val,
-                                        const Entry_range& source,
-                                        Column& targetColumn)
+inline bool _multiply_source_and_add_to_column(const typename Column::Field_element& val,
+                                               const Entry_range& source,
+                                               Column& targetColumn)
 {
   if (val == Column::Field_operators::get_additive_identity()) {
     return false;
@@ -215,23 +220,61 @@ bool _multiply_source_and_add_to_column(const typename Column::Field_element& va
         [&]([[maybe_unused]] typename Column::Entry* entryTarget) {},
         []([[maybe_unused]] typename Column::Column_support::iterator& itTarget) {});
   } else {
-    return false; // we should never arrive here, just to suppress the warning
+    return false;  // we should never arrive here, just to suppress the warning
   }
 }
 
-// column has to be ordered (ie. not suited for unordered_map and heap) and contain the exact values
-// (ie. not suited for vector and heap). A same column but ordered differently will have another hash value.
-template <class Column>
-std::size_t hash_column(const Column& column)
-{
-  std::size_t seed = 0;
-  for (auto& entry : column) {
-    seed ^= std::hash<unsigned int>()(entry.get_row_index() * static_cast<unsigned int>(entry.get_element())) +
-            0x9e3779b9 + (seed << 6) + (seed >> 2);
-  }
-  return seed;
+inline std::uint64_t _mix64(std::uint64_t x) {
+  x ^= x >> 32;
+  x *= 0xd6e8feb86659fd93ULL;
+  x ^= x >> 32;
+  return x;
 }
 
+// just casting to std::uint64_t: assuming an element will never be wider
+template <class Element, class = std::enable_if_t<std::is_integral_v<Element> > >
+inline std::uint64_t _hash_element(const Element& e) {
+  return static_cast<std::uint64_t>(e);
+}
+
+#ifdef PM_GMP_FOUND
+// Hash value of a GMP element: all the limbs are used.
+inline std::uint64_t _hash_element(const mpz_class& e) {
+  std::uint64_t h = 0;
+  const std::size_t n = mpz_size(e.get_mpz_t());
+  for (std::size_t i = 0; i < n; ++i)
+    h = detail::mix64(h ^ static_cast<std::uint64_t>(mpz_getlimbn(e.get_mpz_t(), i))) + i;
+  return h;
+}
+#endif
+
+template <class Entry>
+inline std::uint64_t _hash_entry(const Entry& entry) {
+  return detail::_mix64((static_cast<std::uint64_t>(entry.get_row_index()) * 0x9e3779b97f4a7c15ULL) +
+                        _hash_element(entry.get_element()));
+}
+
+// Hash value of a column whose entries are always enumerated in the same order (ie. not suited for unordered_map),
+// and which contains the exact values (ie. not suited for vector and heap uncleared). The same entries in another
+// order give another hash value.
+template <class Entry_range>
+inline std::size_t _hash_ordered_column(const Entry_range& entries) {
+  std::uint64_t seed = 0;
+  for (const auto& entry : entries) {
+    seed ^= _hash_entry(entry) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+  }
+  return static_cast<std::size_t>(seed);
+}
+
+// Hash value of a column whose entries can be enumerated in any order.
+template <class Entry_range>
+inline std::size_t _hash_unordered_column(const Entry_range& entries) {
+  std::uint64_t seed = 0;
+  for (const auto& entry : entries) seed += _hash_entry(entry);
+  return static_cast<std::size_t>(seed);
+}
+
+}  // namespace detail
 }  // namespace persistence_matrix
 }  // namespace Gudhi
 

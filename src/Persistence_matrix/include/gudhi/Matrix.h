@@ -643,10 +643,10 @@ class Matrix
    */
   Matrix();
   /**
-   * @brief Constructs a new matrix from the given ranges of @ref Entry_representative. Each range corresponds to a
-   * column (the order of the ranges are preserved). The content of the ranges is assumed to be sorted by increasing
-   * IDs. If the columns are representing a boundary matrix, the IDs of the simplices are also assumed to be
-   * consecutive, ordered by filtration value, starting with 0.
+   * @brief Constructs a new matrix from the given ranges of @ref Entry_representative with a non-multi-field.
+   * Each range corresponds to a column (the order of the ranges are preserved). The content of the ranges is assumed
+   * to be sorted by increasing IDs. If the columns are representing a boundary matrix, the IDs of the simplices are
+   * also assumed to be consecutive, ordered by filtration value, starting with 0.
    *
    * See @ref mp_matrices "matrix descriptions" for further details on how the given matrix is handled.
    *
@@ -672,14 +672,22 @@ class Matrix
   Matrix(const std::vector<Container>& columns, Characteristic characteristic = 11);
   /**
    * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * If @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
+   * @ref set_characteristic(Characteristic) before calling for the first time a method needing it. For multi-fields,
+   * the interval has to be set by @ref set_characteristic(int,int).
    *
    * @param numberOfColumns Number of columns to reserve space for.
-   * @param characteristic Characteristic of the coefficient field. If not specified and
-   * @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
-   * @ref set_characteristic before calling for the first time a method needing it. Ignored if
-   * @ref PersistenceMatrixOptions::is_z2 is true.
    */
-  Matrix(Index numberOfColumns, Characteristic characteristic = Field_operators::nullCharacteristic);
+  Matrix(Index numberOfColumns);
+  /**
+   * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * Will not compile if the given field operator is multi-field.
+   *
+   * @param numberOfColumns Number of columns to reserve space for.
+   * @param characteristic Characteristic of the coefficient field. Ignored if @ref PersistenceMatrixOptions::is_z2
+   * is true.
+   */
+  Matrix(Index numberOfColumns, Characteristic characteristic);
   /**
    * @anchor Matrix_constructor_from_birth_death_comparator
    * @brief Constructs a new empty matrix with the given comparator functions. Only available when those comparators
@@ -704,7 +712,7 @@ class Matrix
   Matrix(const std::function<bool(Pos_index, Pos_index)>& birthComparator,
          const std::function<bool(Pos_index, Pos_index)>& deathComparator);
   /**
-   * @brief Constructs a new matrix from the given ranges with the given comparator functions.
+   * @brief Constructs a new matrix from the given ranges with a non-multi-field and the given comparator functions.
    * Only available when those comparators are necessary.
    *
    * That is, when **all** following options have following values:
@@ -736,7 +744,10 @@ class Matrix
          Characteristic characteristic = 11);
   /**
    * @brief Constructs a new empty matrix and reserves space for the given number of columns.
-   * Only available when those comparators are necessary.
+   * Only available when those comparators are necessary (see description).
+   * If @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
+   * @ref set_characteristic(Characteristic) before calling for the first time a method needing it. For multi-fields,
+   * the interval has to be set by @ref set_characteristic(int,int).
    *
    * That is, when **all** following options have following values:
    *   - @ref PersistenceMatrixOptions::is_of_boundary_type = false
@@ -753,15 +764,37 @@ class Matrix
    * cell is associated to a bar with strictly smaller birth than the bar associated to the second one.
    * @param deathComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
    * cell is associated to a bar with strictly smaller death than the bar associated to the second one.
-   * @param characteristic Characteristic of the coefficient field. If not specified and
-   * @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
-   * @ref set_characteristic before calling for the first time a method needing it.
-   * Ignored if @ref PersistenceMatrixOptions::is_z2 is true.
+   */
+  Matrix(Index numberOfColumns,
+         const std::function<bool(Pos_index, Pos_index)>& birthComparator,
+         const std::function<bool(Pos_index, Pos_index)>& deathComparator);
+  /**
+   * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * Only available when those comparators are necessary (see description).
+   * Will not compile if the given field operator is multi-field.
+   *
+   * That is, when **all** following options have following values:
+   *   - @ref PersistenceMatrixOptions::is_of_boundary_type = false
+   *   - @ref PersistenceMatrixOptions::has_vine_update = true
+   *   - @ref PersistenceMatrixOptions::has_column_pairings = false
+   *
+   * See description of
+   * @ref Matrix_constructor_from_birth_death_comparator
+   * "Matrix(const std::function<bool(Pos_index,Pos_index)>&, const std::function<bool(Pos_index,Pos_index)>&)"
+   * for more information about the comparators.
+   *
+   * @param numberOfColumns Number of columns to reserve space for.
+   * @param birthComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
+   * cell is associated to a bar with strictly smaller birth than the bar associated to the second one.
+   * @param deathComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
+   * cell is associated to a bar with strictly smaller death than the bar associated to the second one.
+   * @param characteristic Characteristic of the coefficient field. Ignored if @ref PersistenceMatrixOptions::is_z2
+   * is true.
    */
   Matrix(Index numberOfColumns,
          const std::function<bool(Pos_index, Pos_index)>& birthComparator,
          const std::function<bool(Pos_index, Pos_index)>& deathComparator,
-         Characteristic characteristic = Field_operators::nullCharacteristic);
+         Characteristic characteristic);
   /**
    * @brief Copy constructor.
    *
@@ -778,14 +811,11 @@ class Matrix
 
   ~Matrix();
 
-  // TODO: compatibility with multi fields:
-  //   - set_characteristic(Characteristic min, Characteristic max)
-  //   - readapt reduction?
   /**
    * @brief Sets the characteristic of the coefficient field if @ref PersistenceMatrixOptions::is_z2 is false,
    * does nothing otherwise.
    * Should be used if no characteristic could be specified at the creation of the empty matrix.
-   * Do not change the value of the characteristic once used.
+   * **Do not change** the value of the characteristic once columns starts to be constructed and/or reduced.
    *
    * @warning The coefficient values stored in the matrix are stored after computing the corresponding modulo.
    * Therefore, changing the characteristic after is very likely to invalidate all entry values.
@@ -793,6 +823,25 @@ class Matrix
    * @param characteristic The characteristic to set.
    */
   void set_characteristic(Characteristic characteristic);
+  /**
+   * @brief Initializes the field operator in the case of a multi-field to to all prime numbers in the given interval.
+   * If @ref PersistenceMatrixOptions::is_z2 is true, does nothing. Does not compile if the coefficient field given in
+   * the options is not a multi-field compatible operator.
+   * **Do not change** the value of the characteristics once columns starts to be constructed and/or reduced.
+   *
+   * @warning The coefficient values stored in the matrix are stored after computing the corresponding modulo.
+   * Therefore, changing the characteristics after is very likely to invalidate all entry values.
+   * @note All reduction algorithms in this module where meant to be used with standard \f$ Z_p \f$ operators and
+   * therefore they will consider a multi-field as a \f$ Z_p \f$ field with \f$ p \f$ the product of all prime in
+   * the range. If real multi-field arithmetic is needed, the user is expected to perform the correct ones them-self
+   * through the existing modifying methods (column additions etc.). Is it then recommended to keep all persistence
+   * options disabled (e.g. use @ref Default_options).
+   * 
+   * @param min Begining value (included) of the interval to search the primes in. Has to be smaller the `max`.
+   * @param max End value (included) of the interval to search the primes in. Has to be greater than `min`.
+   * @exception std::invalid_argument Throws if no positive prime could be found in the given interval.
+   */
+  void set_characteristic(int min, int max);
 
   // (TODO: if there is no row access and the column type corresponds to the internal column type of the matrix,
   // moving the column instead of copying it should be possible. Is it worth implementing it?)
@@ -1597,6 +1646,17 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Container>& co
 }
 
 template <class PersistenceMatrixOptions>
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns)
+    : colSettings_(new Column_settings()), matrix_(numberOfColumns, colSettings_)
+{
+  static_assert(PersistenceMatrixOptions::is_of_boundary_type || !PersistenceMatrixOptions::has_vine_update ||
+                    PersistenceMatrixOptions::has_column_pairings,
+                "When no barcode is recorded with vine swaps for chain matrices, comparison functions for the columns "
+                "have to be provided.");
+  _assert_options();
+}
+
+template <class PersistenceMatrixOptions>
 inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns, Characteristic characteristic)
     : colSettings_(new Column_settings(characteristic)), matrix_(numberOfColumns, colSettings_)
 {
@@ -1627,6 +1687,20 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Boundary_range
                                                 Characteristic characteristic)
     : colSettings_(new Column_settings(characteristic)),
       matrix_(orderedBoundaries, colSettings_, birthComparator, deathComparator)
+{
+  static_assert(
+      !PersistenceMatrixOptions::is_of_boundary_type && PersistenceMatrixOptions::has_vine_update &&
+          !PersistenceMatrixOptions::has_column_pairings,
+      "Constructor only available for chain matrices when vine swaps are enabled, but the barcode is not recorded.");
+  _assert_options();
+}
+
+template <class PersistenceMatrixOptions>
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns,
+                                                const std::function<bool(Pos_index, Pos_index)>& birthComparator,
+                                                const std::function<bool(Pos_index, Pos_index)>& deathComparator)
+    : colSettings_(new Column_settings()),
+      matrix_(numberOfColumns, colSettings_, birthComparator, deathComparator)
 {
   static_assert(
       !PersistenceMatrixOptions::is_of_boundary_type && PersistenceMatrixOptions::has_vine_update &&
@@ -1681,6 +1755,19 @@ inline void Matrix<PersistenceMatrixOptions>::set_characteristic(Characteristic 
     }
 
     colSettings_->operators.set_characteristic(characteristic);
+  }
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::set_characteristic(int min, int max)
+{
+  if constexpr (!PersistenceMatrixOptions::is_z2) {
+    if (colSettings_->operators.get_characteristic() != Field_operators::nullCharacteristic) {
+      std::cerr << "Warning: Characteristic already initialised. Changing it could lead to incoherences in the matrix "
+                   "as the modulo was already applied to values in existing columns.";
+    }
+
+    colSettings_->operators.set_characteristic(min, max);
   }
 }
 

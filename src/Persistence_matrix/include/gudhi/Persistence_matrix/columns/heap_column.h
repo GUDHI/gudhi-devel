@@ -29,6 +29,7 @@
 
 #include <gudhi/Debug_utils.h>
 #include <gudhi/Persistence_matrix/allocators/entry_constructors.h>
+#include <gudhi/Persistence_matrix/columns/column_utilities.h>
 
 namespace Gudhi {
 namespace persistence_matrix {
@@ -844,7 +845,7 @@ template <class Master_matrix>
 inline std::size_t Heap_column<Master_matrix>::compute_hash_value()
 {
   _prune();
-  return hash_column(*this);
+  return detail::_hash_ordered_column(*this);
 }
 
 template <class Master_matrix>
@@ -1097,7 +1098,7 @@ inline typename Heap_column<Master_matrix>::Field_element Heap_column<Master_mat
  */
 template <class Master_matrix>
 struct std::hash<Gudhi::persistence_matrix::Heap_column<Master_matrix> > {
-  size_t operator()(Gudhi::persistence_matrix::Heap_column<Master_matrix>& column) const
+  std::size_t operator()(Gudhi::persistence_matrix::Heap_column<Master_matrix>& column) const
   {
     return column.compute_hash_value();
   }

@@ -241,32 +241,32 @@ class Intrusive_list_column : public Master_matrix::Row_access_option,
   Column_support column_;
 
   template <class Column, class Entry_iterator, typename F1, typename F2, typename F3, typename F4>
-  friend void _generic_merge_entry_to_column(Column& targetColumn,
-                                             Entry_iterator& itSource,
-                                             typename Column::Column_support::iterator& itTarget,
+  friend void detail::_generic_merge_entry_to_column(Column& targetColumn,
+                                                     Entry_iterator& itSource,
+                                                     typename Column::Column_support::iterator& itTarget,
+                                                     F1&& process_target,
+                                                     F2&& process_source,
+                                                     F3&& update_target1,
+                                                     F4&& update_target2,
+                                                     bool& pivotIsZeroed);
+  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
+  friend bool detail::_generic_add_to_column(const Entry_range& source,
+                                             Column& targetColumn,
                                              F1&& process_target,
                                              F2&& process_source,
                                              F3&& update_target1,
                                              F4&& update_target2,
-                                             bool& pivotIsZeroed);
-  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
-  friend bool _generic_add_to_column(const Entry_range& source,
-                                     Column& targetColumn,
-                                     F1&& process_target,
-                                     F2&& process_source,
-                                     F3&& update_target1,
-                                     F4&& update_target2,
-                                     F5&& finish_target);
+                                             F5&& finish_target);
   template <class Column, class Entry_range>
-  friend bool _add_to_column(const Entry_range& source, Column& targetColumn);
+  friend bool detail::_add_to_column(const Entry_range& source, Column& targetColumn);
   template <class Column, class Entry_range>
-  friend bool _multiply_target_and_add_to_column(const typename Column::Field_element& val,
-                                                 const Entry_range& source,
-                                                 Column& targetColumn);
+  friend bool detail::_multiply_target_and_add_to_column(const typename Column::Field_element& val,
+                                                         const Entry_range& source,
+                                                         Column& targetColumn);
   template <class Column, class Entry_range>
-  friend bool _multiply_source_and_add_to_column(const typename Column::Field_element& val,
-                                                 const Entry_range& source,
-                                                 Column& targetColumn);
+  friend bool detail::_multiply_source_and_add_to_column(const typename Column::Field_element& val,
+                                                         const Entry_range& source,
+                                                         Column& targetColumn);
 
   void _delete_entry(iterator& it);
   Entry* _insert_entry(const iterator& position, ID_index rowIndex, const Field_element& value);
@@ -883,7 +883,7 @@ template <class Master_matrix>
 template <class Entry_range>
 inline bool Intrusive_list_column<Master_matrix>::_add(const Entry_range& column)
 {
-  return _add_to_column(column, *this);
+  return detail::_add_to_column(column, *this);
 }
 
 template <class Master_matrix>
@@ -891,7 +891,7 @@ template <class Entry_range>
 inline bool Intrusive_list_column<Master_matrix>::_multiply_target_and_add(const Field_element& val,
                                                                            const Entry_range& column)
 {
-  return _multiply_target_and_add_to_column(val, column, *this);
+  return detail::_multiply_target_and_add_to_column(val, column, *this);
 }
 
 template <class Master_matrix>
@@ -899,7 +899,7 @@ template <class Entry_range>
 inline bool Intrusive_list_column<Master_matrix>::_multiply_source_and_add(const Entry_range& column,
                                                                            const Field_element& val)
 {
-  return _multiply_source_and_add_to_column(val, column, *this);
+  return detail::_multiply_source_and_add_to_column(val, column, *this);
 }
 
 }  // namespace persistence_matrix
@@ -917,7 +917,7 @@ template <class Master_matrix>
 struct std::hash<Gudhi::persistence_matrix::Intrusive_list_column<Master_matrix> > {
   std::size_t operator()(const Gudhi::persistence_matrix::Intrusive_list_column<Master_matrix>& column) const
   {
-    return Gudhi::persistence_matrix::hash_column(column);
+    return Gudhi::persistence_matrix::detail::_hash_ordered_column(column);
   }
 };
 

@@ -29,7 +29,11 @@ namespace persistence_matrix {
  */
 class FieldOperators {
  public:
-  using Element = unspecified;             /**< Type for the elements in the field. */
+  /**
+   * @brief Type for the elements in the field. If column compression is used, should not be wider than
+   * std::uint64_t as the assumption is used in the hashing method.
+   */
+  using Element = unspecified;
   using Characteristic = unspecified;      /**< Type for the field characteristic. */
   using Prepared_multiplier = unspecified; /**< For multiplication optimization, see @ref prepare_multiplier. */
 
@@ -39,13 +43,19 @@ class FieldOperators {
   inline static const Characteristic nullCharacteristic;
 
   /**
-   * @brief If a non-zero characteristic is given, initializes the field with it.
-   * The characteristic can later be changed again or initialized with @ref set_characteristic.
+   * @brief Default constructor setting the characteristic to 0.
+   * The characteristic should later be properly initialized with @ref set_characteristic.
    * Are also necessary: copy and move constructor, as well as copy and move assignment.
+   */
+  FieldOperators();
+  /**
+   * @brief Only necessary for non-multi-fields. If a characteristic different from @ref nullCharacteristic is given,
+   * initializes the field with it. The characteristic can later be changed again or initialized with
+   * @ref set_characteristic.
    *
    * @param characteristic Prime number corresponding to the desired characteristic of the field.
    */
-  FieldOperators(Characteristic characteristic = 0);
+  FieldOperators(Characteristic characteristic);
 
   /**
    * @brief Sets the characteristic of the field. Can eventually be omitted if the characteristic of the class
@@ -54,6 +64,15 @@ class FieldOperators {
    * @param characteristic Prime number corresponding to the desired characteristic of the field.
    */
   void set_characteristic(const Characteristic& characteristic);
+  /**
+   * @brief Only for multi-fields. Initializes the field operator to to all prime numbers in the given interval.
+   * 
+   * @param min Begining value (included) of the interval to search the primes in. Has to be smaller the `max`.
+   * @param max End value (included) of the interval to search the primes in. Has to be greater than `min`.
+   * @exception std::invalid_argument Throws if no positive prime could be found in the given interval.
+   */
+  void set_characteristic(int min, int max);
+
   /**
    * @brief Returns the current characteristic.
    */

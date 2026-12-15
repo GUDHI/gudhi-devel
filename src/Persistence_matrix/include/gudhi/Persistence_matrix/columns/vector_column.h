@@ -198,8 +198,6 @@ class Vector_column : public Master_matrix::Row_access_option,
 
   void push_back(const Entry& entry);
 
-  std::size_t compute_hash_value();
-
   friend bool operator==(const Vector_column& c1, const Vector_column& c2)
   {
     if (&c1 == &c2) return true;
@@ -256,14 +254,14 @@ class Vector_column : public Master_matrix::Row_access_option,
   Entry_constructor* entryPool_;
 
   template <class Column, class Entry_iterator, typename F1, typename F2, typename F3, typename F4>
-  friend void _generic_merge_entry_to_column(Column& targetColumn,
-                                             Entry_iterator& itSource,
-                                             typename Column::Column_support::iterator& itTarget,
-                                             F1&& process_target,
-                                             F2&& process_source,
-                                             F3&& update_target1,
-                                             F4&& update_target2,
-                                             bool& pivotIsZeroed);
+  friend void detail::_generic_merge_entry_to_column(Column& targetColumn,
+                                                     Entry_iterator& itSource,
+                                                     typename Column::Column_support::iterator& itTarget,
+                                                     F1&& process_target,
+                                                     F2&& process_source,
+                                                     F3&& update_target1,
+                                                     F4&& update_target2,
+                                                     bool& pivotIsZeroed);
 
   void _delete_entry(Entry* entry);
   void _delete_entry(typename Column_support::iterator& it);
@@ -932,17 +930,6 @@ inline Vector_column<Master_matrix>& Vector_column<Master_matrix>::operator=(Vec
 }
 
 template <class Master_matrix>
-inline std::size_t Vector_column<Master_matrix>::compute_hash_value()
-{
-  std::size_t seed = 0;
-  for (const Entry& entry : get_non_zero_content_range()) {
-    seed ^= std::hash<unsigned int>()(entry.get_row_index() * static_cast<unsigned int>(entry.get_element())) +
-            0x9e3779b9 + (seed << 6) + (seed >> 2);
-  }
-  return seed;
-}
-
-template <class Master_matrix>
 inline void Vector_column<Master_matrix>::_delete_entry(Entry* entry)
 {
   if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::unlink(entry);
@@ -1145,14 +1132,14 @@ inline bool Vector_column<Master_matrix>::_generic_add(const Entry_range& column
     updateSourceIterator(itSource);
     if (itTarget == column_.end() || itSource == column.end()) break;
 
-    _generic_merge_entry_to_column(*this,
-                                   itSource,
-                                   itTarget,
-                                   std::forward<F1>(process_target),
-                                   std::forward<F2>(process_source),
-                                   std::forward<F3>(update_target1),
-                                   std::forward<F4>(update_target2),
-                                   pivotIsZeroed);
+    detail::_generic_merge_entry_to_column(*this,
+                                           itSource,
+                                           itTarget,
+                                           std::forward<F1>(process_target),
+                                           std::forward<F2>(process_source),
+                                           std::forward<F3>(update_target1),
+                                           std::forward<F4>(update_target2),
+                                           pivotIsZeroed);
   }
 
   while (itSource != column.end()) {
@@ -1211,7 +1198,7 @@ template <class Master_matrix>
 struct std::hash<Gudhi::persistence_matrix::Vector_column<Master_matrix> > {
   std::size_t operator()(const Gudhi::persistence_matrix::Vector_column<Master_matrix>& column) const
   {
-    return column.compute_hash_value();
+    return Gudhi::persistence_matrix::detail::_hash_ordered_column(column.get_non_zero_content_range());
   }
 };
 
