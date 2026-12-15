@@ -291,6 +291,36 @@ class Matrix
     }
   }
 
+  // TODO: make it inplace for non-trivial Element types
+  static auto prepare_multiplier(const Element& coef, [[maybe_unused]] const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.prepare_multiplier(coef);
+    } else {
+      return coef;
+    }
+  }
+
+  // TODO: make it inplace for non-trivial Element types
+  template <typename OtherElement>
+  static Element multiply_prepared(const Element& x, const OtherElement& w, const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_prepared(x, w);
+    } else {
+      return op.multiply_reduced(x, w);
+    }
+  }
+
+  // TODO: make it inplace for non-trivial Element types
+  template <typename OtherElement>
+  static Element multiply_and_add_prepared(const Element& x, const OtherElement& w, const Element a,
+                                           const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_and_add_prepared(x, w, a);
+    } else {
+      return op.multiply_and_add_reduced(x, w, a);
+    }
+  }
+
   /**
    * @brief Compares two entries by their position in the row. They are assume to be in the same row.
    */

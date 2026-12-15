@@ -968,9 +968,9 @@ Heap_column<Master_matrix>::_multiply(const Field_element& val)
   }
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     for (Entry* entry : column_) {
-      entry->get_element() = operators_->multiply_prepared(entry->get_element(), prep);
+      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
       if constexpr (computePivotVal) {
         // computePivotVal is only true for chain columns, so Chain_opt is not a dummy for sure
         if (entry->get_row_index() == Chain_opt::_get_pivot()) {
@@ -1016,7 +1016,7 @@ inline bool Heap_column<Master_matrix>::_multiply_source_and_add(const Entry_ran
     if constexpr (Master_matrix::Option_list::is_z2) {
       return 0;
     } else {
-      return operators_->prepare_multiplier(a);
+      return Master_matrix::prepare_multiplier(a, *operators_);
     }
   };
 
@@ -1080,7 +1080,7 @@ inline typename Heap_column<Master_matrix>::Field_element Heap_column<Master_mat
   if constexpr (Master_matrix::Option_list::is_z2) {
     return e;  // a has to be 1
   } else {
-    return operators_->multiply_prepared(e, a);
+    return Master_matrix::multiply_prepared(e, a, *operators_);
   }
 }
 

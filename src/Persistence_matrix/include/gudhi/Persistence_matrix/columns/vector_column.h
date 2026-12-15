@@ -784,9 +784,9 @@ inline Vector_column<Master_matrix>& Vector_column<Master_matrix>::operator*=(co
   if (val == Field_operators::get_multiplicative_identity()) return *this;
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     for (Entry* entry : column_) {
-      entry->get_element() = operators_->multiply_prepared(entry->get_element(), prep);
+      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
       if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
     }
   }
@@ -1050,11 +1050,11 @@ inline bool Vector_column<Master_matrix>::_multiply_target_and_add(const Field_e
     Column_support newColumn;
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     auto pivotIsZeroed = _generic_add(
         column,
         [&](Entry* entryTarget) {
-          entryTarget->get_element() = operators_->multiply_prepared(entryTarget->get_element(), prep);
+          entryTarget->get_element() = Master_matrix::multiply_prepared(entryTarget->get_element(), prep, *operators_);
           if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entryTarget);
           newColumn.push_back(entryTarget);
         },
@@ -1062,7 +1062,8 @@ inline bool Vector_column<Master_matrix>::_multiply_target_and_add(const Field_e
           _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
         },
         [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          targetElement = operators_->multiply_and_add_prepared(targetElement, prep, itSource->get_element());
+          targetElement =
+              Master_matrix::multiply_and_add_prepared(targetElement, prep, itSource->get_element(), *operators_);
         },
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); });
 
@@ -1092,17 +1093,18 @@ inline bool Vector_column<Master_matrix>::_multiply_source_and_add(const Entry_r
     Column_support newColumn;
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     auto pivotIsZeroed = _generic_add(
         column,
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
         [&](typename Entry_range::const_iterator& itSource, const typename Column_support::iterator&) {
           Entry* newEntry = _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
-          newEntry->get_element() = operators_->multiply_prepared(newEntry->get_element(), prep);
+          newEntry->get_element() = Master_matrix::multiply_prepared(newEntry->get_element(), prep, *operators_);
           if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*newEntry);
         },
         [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          targetElement = operators_->multiply_and_add_prepared(itSource->get_element(), prep, targetElement);
+          targetElement =
+              Master_matrix::multiply_and_add_prepared(itSource->get_element(), prep, targetElement, *operators_);
         },
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); });
 

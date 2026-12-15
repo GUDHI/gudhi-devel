@@ -36,12 +36,13 @@ namespace persistence_fields {
  * constructed or used before the beginning of `main` (e.g. as global or static variables). In debug mode, such an
  * attempt throws an exception instead of silently returning wrong values.
  *
- * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
- * `std::uint8_t`, `std::uint32_t` or `std::uint64_t`. Will be used as the field element type.
  * @tparam characteristic Value of the characteristic of the field. Has to be a positive prime number and it has
  * to be strictly smaller than \f$ 2^{b-1} \f$ where \f$ b \f$ is the number of bits of `Unsigned_integer_type`.
+ * @tparam Unsigned_integer_type A native unsigned integer type of at most 64 bits (`bool` excluded), for example
+ * `std::uint8_t`, `std::uint32_t` or `std::uint64_t`. Will be used as the field element type.
+ * Default: unsigned int
  */
-template <typename Unsigned_integer_type, Unsigned_integer_type characteristic,
+template <auto characteristic, typename Unsigned_integer_type = unsigned int,
           class = std::enable_if_t<std::is_unsigned_v<Unsigned_integer_type> > >
 class Zp_field_element {
  public:

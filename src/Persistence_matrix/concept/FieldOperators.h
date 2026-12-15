@@ -87,23 +87,43 @@ class FieldOperators {
    */
   void multiply_inplace_reduced(Element& e1, const Element& e2) const;
 
+  // Note: as we already ask for multiply_inplace_reduced, we could remove this one and make the copy ourself
   /**
-   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * @brief Returns the multiplication of two given elements in the field,
+   * that is `(e1 * e2) % characteristic`, such that the result is positive.
+   * Can assume that \f$ 0 \leq e_1, e_2 < charac \f$.
+   */
+  Element multiply_reduced(const Element& e1, const Element& e2) const;
+
+  /**
+   * @brief Stores in the first element the substraction of two given elements in the field,
+   * that is `(e1 - e2) % characteristic`, such that the result is positive.
+   * Can assume that \f$ 0 \leq e_1, e_2 < charac \f$.
+   */
+  void subtract_inplace_front_reduced(Element& e1, const Element& e2) const;
+
+  /**
+   * @brief Optional for fields with at least 64 bits element types and
+   * with @ref Gudhi::persistence_matrix::Matrix "Matrix"'s `is_z2` option at false.
    * Returns an object containing some preprocessing for a sequence of multiplications of several elements by a same
    * value to simplify the operation. Usually used when a whole column has to be multiplied by a scalar.
+   * If this method exists, then complementary methods @ref multiply_prepared and @ref multiply_and_add_prepared
+   * also have to exist.
    *
    * @param w Common value to multiply.
    */
   Prepared_multiplier prepare_multiplier(const Element& w) const;
 
   /**
-   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * @brief Optional for fields with at least 64 bits element types and
+   * with @ref Gudhi::persistence_matrix::Matrix "Matrix"'s `is_z2` option at false.
    * Multiplies the element @p x with the argument @p w of @ref prepare_multiplier.
    */
   Element multiply_prepared(const Element& x, const Prepared_multiplier& prep) const;
 
   /**
-   * @brief Only necessary when @ref Gudhi::persistence_matrix::Matrix "Matrix" is used with `is_z2` option at false.
+   * @brief Optional for fields with at least 64 bits element types and
+   * with @ref Gudhi::persistence_matrix::Matrix "Matrix"'s `is_z2` option at false.
    * Multiplies the element @p x with the argument @p w of @ref prepare_multiplier and then adds @p a.
    */
   Element multiply_and_add_prepared(Element x, const Prepared_multiplier& prep, Element a) const;

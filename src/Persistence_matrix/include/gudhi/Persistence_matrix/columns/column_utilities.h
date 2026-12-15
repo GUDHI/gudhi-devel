@@ -153,12 +153,12 @@ bool _multiply_target_and_add_to_column(const typename Column::Field_element& va
   }
 
   if constexpr (!Column::Master::Option_list::is_z2) {
-    auto prep = targetColumn.operators_->prepare_multiplier(val);
+    auto& operators = *targetColumn.operators_;
+    auto prep = Column::Master::prepare_multiplier(val, operators);
     return _generic_add_to_column(
-        source,
-        targetColumn,
+        source, targetColumn,
         [&](typename Column::Entry* entryTarget) {
-          entryTarget->get_element() = targetColumn.operators_->multiply_prepared(entryTarget->get_element(), prep);
+          entryTarget->get_element() = Column::Master::multiply_prepared(entryTarget->get_element(), prep, operators);
           // targetColumn.RA_opt::update_entry(*itTarget) produces an internal compiler error
           // even though it works in _generic_add_to_column... Probably because of the lambda.
           if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*entryTarget);
@@ -167,13 +167,14 @@ bool _multiply_target_and_add_to_column(const typename Column::Field_element& va
           targetColumn._insert_entry(itTarget, itSource->get_row_index(), itSource->get_element());
         },
         [&](typename Column::Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          targetElement = targetColumn.operators_->multiply_and_add_prepared(targetElement, prep, itSource->get_element());
+          targetElement =
+              Column::Master::multiply_and_add_prepared(targetElement, prep, itSource->get_element(), operators);
         },
         [&]([[maybe_unused]] typename Column::Entry* entryTarget) {},
         [&](typename Column::Column_support::iterator& itTarget) {
           while (itTarget != targetColumn.column_.end()) {
             typename Column::Entry* targetEntry = _get_entry<typename Column::Entry>(itTarget);
-            targetEntry->get_element() = targetColumn.operators_->multiply_prepared(targetEntry->get_element(), prep);
+            targetEntry->get_element() = Column::Master::multiply_prepared(targetEntry->get_element(), prep, operators);
             if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*targetEntry);
             itTarget++;
           }
@@ -197,19 +198,19 @@ bool _multiply_source_and_add_to_column(const typename Column::Field_element& va
   }
 
   if constexpr (!Column::Master::Option_list::is_z2) {
-    auto prep = targetColumn.operators_->prepare_multiplier(val);
+    auto& operators = *targetColumn.operators_;
+    auto prep = Column::Master::prepare_multiplier(val, operators);
     return _generic_add_to_column(
-        source,
-        targetColumn,
-        []([[maybe_unused]] typename Column::Entry* entryTarget) {},
+        source, targetColumn, []([[maybe_unused]] typename Column::Entry* entryTarget) {},
         [&](typename Entry_range::const_iterator& itSource, const typename Column::Column_support::iterator& itTarget) {
           typename Column::Entry* entry =
               targetColumn._insert_entry(itTarget, itSource->get_row_index(), itSource->get_element());
-          entry->get_element() = targetColumn.operators_->multiply_prepared(entry->get_element(), prep);
+          entry->get_element() = Column::Master::multiply_prepared(entry->get_element(), prep, operators);
           if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*entry);
         },
         [&](typename Column::Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          targetElement = targetColumn.operators_->multiply_and_add_prepared(itSource->get_element(), prep, targetElement);
+          targetElement =
+              Column::Master::multiply_and_add_prepared(itSource->get_element(), prep, targetElement, operators);
         },
         [&]([[maybe_unused]] typename Column::Entry* entryTarget) {},
         []([[maybe_unused]] typename Column::Column_support::iterator& itTarget) {});

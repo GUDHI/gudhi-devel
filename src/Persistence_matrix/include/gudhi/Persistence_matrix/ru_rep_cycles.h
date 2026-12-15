@@ -18,6 +18,7 @@
 #ifndef PM_RU_REP_CYCLES_H
 #define PM_RU_REP_CYCLES_H
 
+#include <stdexcept>
 #include <utility>    //std::move
 #include <algorithm>  //std::sort
 #include <vector>
@@ -26,6 +27,7 @@
 #include <tbb/parallel_for.h>
 #endif
 
+#include <gudhi/Debug_utils.h>
 #include <gudhi/persistence_matrix_options.h>
 
 namespace Gudhi {
@@ -181,6 +183,9 @@ inline void RU_representative_cycles<Master_matrix>::update_all_representative_c
 template <class Master_matrix>
 inline void RU_representative_cycles<Master_matrix>::update_representative_cycle(const Bar& bar)
 {
+  // birth out of bound: nothing to update
+  if (bar.birth >= _matrix()->reducedMatrixR_.get_number_of_columns()) return;
+
   Index nullValue = Master_matrix::template get_null_value<Index>();
 
   if (birthToCycle_.size() <= bar.birth) {
@@ -282,25 +287,28 @@ RU_representative_cycles<Master_matrix>::_get_inverse(Index c)
     if (it != map.end()) idx = it->second;
   };
 
+  GUDHI_CHECK(c < size, std::runtime_error("Internal problem: the index should not be out of bound."));
   if (c == size - 1) _push_cell(size - 1, _last_diagonal_value());
-  for (std::ptrdiff_t i = size - 2; i >= 0; --i) {
-    E e = c == static_cast<Index>(i);
-    auto& line = matrix.get_column(i);
-    Content_range r = line.get_non_zero_content_range();
-    auto resIt = res.rbegin();
-    auto lineIt = r.begin();
-    E diag(0);
-    if (lineIt->get_row_index() == static_cast<Index>(i)) {
-      diag = lineIt->get_element();
-      ++lineIt;
+  if (size > 1) {
+    for (std::ptrdiff_t i = size - 2; i >= 0; --i) {
+      E e = c == static_cast<Index>(i);
+      auto& line = matrix.get_column(i);
+      Content_range r = line.get_non_zero_content_range();
+      auto resIt = res.rbegin();
+      auto lineIt = r.begin();
+      E diag(0);
+      if (lineIt->get_row_index() == static_cast<Index>(i)) {
+        diag = lineIt->get_element();
+        ++lineIt;
+      }
+      while (lineIt != r.end() && resIt != res.rend()) {
+        while (resIt != res.rend() && Master_matrix::get_row_index(*resIt) < lineIt->get_row_index()) ++resIt;
+        _substract(e, resIt, *lineIt);
+        ++lineIt;
+      }
+      _multiply(e, diag);
+      _push_cell(i, e);
     }
-    while (lineIt != r.end() && resIt != res.rend()) {
-      while (resIt != res.rend() && Master_matrix::get_row_index(*resIt) < lineIt->get_row_index()) ++resIt;
-      _substract(e, resIt, *lineIt);
-      ++lineIt;
-    }
-    _multiply(e, diag);
-    _push_cell(i, e);
   }
 
   // reverse order + PosIdx to IDIdx translation

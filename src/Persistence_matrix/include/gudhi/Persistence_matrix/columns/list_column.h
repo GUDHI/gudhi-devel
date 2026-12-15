@@ -694,9 +694,9 @@ inline List_column<Master_matrix>& List_column<Master_matrix>::operator*=(const 
   if (val == Field_operators::get_multiplicative_identity()) return *this;
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     for (Entry* entry : column_) {
-      entry->get_element() = operators_->multiply_prepared(entry->get_element(), prep);
+      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
       if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
     }
   }

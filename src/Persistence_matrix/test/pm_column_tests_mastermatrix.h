@@ -226,6 +226,36 @@ struct Column_mini_matrix {
       return e.second;
     }
   }
+
+  static auto prepare_multiplier(const Element& coef, [[maybe_unused]] const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 &&
+                  Gudhi::persistence_matrix::FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.prepare_multiplier(coef);
+    } else {
+      return coef;
+    }
+  }
+
+  template <typename OtherElement>
+  static Element multiply_prepared(const Element& x, const OtherElement& w, const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 &&
+                  Gudhi::persistence_matrix::FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_prepared(x, w);
+    } else {
+      return op.multiply_reduced(x, w);
+    }
+  }
+
+  template <typename OtherElement>
+  static Element multiply_and_add_prepared(const Element& x, const OtherElement& w, const Element a,
+                                           const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 &&
+                  Gudhi::persistence_matrix::FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_and_add_prepared(x, w, a);
+    } else {
+      return op.multiply_and_add_reduced(x, w, a);
+    }
+  }
 };
 
 template <bool is_z2_only, Column_types col_type, bool has_row, bool rem_row, bool intr_row>

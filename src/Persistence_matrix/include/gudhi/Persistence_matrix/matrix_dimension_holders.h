@@ -225,8 +225,8 @@ class Matrix_all_dimension_holder
   }
 
  private:
-  std::vector<Dimension> dimensions_; /**< Number of cells by dimension. */
-  Dimension maxDim_;                  /**< Current maximal dimension. */
+  std::vector<std::size_t> dimensions_; /**< Number of cells by dimension. */
+  Dimension maxDim_;                    /**< Current maximal dimension. */
 };
 
 }  // namespace persistence_matrix

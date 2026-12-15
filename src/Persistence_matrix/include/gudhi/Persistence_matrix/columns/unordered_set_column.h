@@ -682,9 +682,9 @@ inline Unordered_set_column<Master_matrix>& Unordered_set_column<Master_matrix>:
   if (val == Field_operators::get_multiplicative_identity()) return *this;
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     for (Entry* entry : column_) {
-      entry->get_element() = operators_->multiply_prepared(entry->get_element(), prep);
+      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
       if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
     }
   }
@@ -899,16 +899,16 @@ inline bool Unordered_set_column<Master_matrix>::_multiply_source_and_add(const 
   }
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = operators_->prepare_multiplier(val);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
     return _generic_add(
         column,
         [&](const Entry& oldEntry, Entry* newEntry) {
           newEntry->set_element(oldEntry.get_element());
-          newEntry->get_element() = operators_->multiply_prepared(newEntry->get_element(), prep);
+          newEntry->get_element() = Master_matrix::multiply_prepared(newEntry->get_element(), prep, *operators_);
         },
         [&](Entry* targetEntry, const Entry& sourceEntry) {
-          targetEntry->get_element() =
-              operators_->multiply_and_add_prepared(sourceEntry.get_element(), prep, targetEntry->get_element());
+          targetEntry->get_element() = Master_matrix::multiply_and_add_prepared(
+              sourceEntry.get_element(), prep, targetEntry->get_element(), *operators_);
         });
   } else {
     return false;  // we should never arrive here, just to suppress the warning

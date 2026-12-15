@@ -1314,13 +1314,14 @@ inline void Chain_matrix<Master_matrix>::_add_to(const Column& column,
     }
   } else {
     auto& operators = colSettings_->operators;
-    auto prep = operators.prepare_multiplier(coef);
+    auto prep = Master_matrix::prepare_multiplier(coef, operators);
     for (const Entry& entry : column) {
       auto res = set.emplace(entry.get_row_index(), entry.get_element());
       if (res.second) {
-        res.first->second = operators.multiply_prepared(res.first->second, prep);
+        res.first->second = Master_matrix::multiply_prepared(res.first->second, prep, operators);
       } else {
-        res.first->second = operators.multiply_and_add_prepared(entry.get_element(), prep, res.first->second);
+        res.first->second =
+            Master_matrix::multiply_and_add_prepared(entry.get_element(), prep, res.first->second, operators);
         if (res.first->second == Field_operators::get_additive_identity()) {
           set.erase(res.first);
         }

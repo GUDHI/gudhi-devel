@@ -70,11 +70,11 @@ int main() {
   field_element_example<Z2_field_element>(2);
 
   std::cout << "\n=== Example for Z3 field elements ===\n\n";
-  field_element_example<Zp_field_element<unsigned int, 3> >(5);
+  field_element_example<Zp_field_element<3> >(5);
 
   std::cout << "\n=== Example for Z5 field elements ===\n\n";
   Shared_Zp_field_element<>::initialize(5);
-  field_element_example<Shared_Zp_field_element<unsigned int> >(4);
+  field_element_example<Shared_Zp_field_element<> >(4);
 
   std::cout << "\n+++ Example for Z2 field operator +++\n\n";
   Z2_field_operators z2op;

@@ -120,13 +120,14 @@ class Multi_field_operators_with_small_characteristics {
                                                      : static_cast<std::uint64_t>(std::numeric_limits<Element>::max());
     std::vector<Element> primes;
     std::uint64_t product = 1;
-    for (int i = minimum; i <= maximum; ++i) {
+    // std::uint64_t should always be wider than int, so the loop does not overflow i
+    for (std::uint64_t i = minimum; i <= static_cast<std::uint64_t>(maximum); ++i) {
       if (Gudhi::is_prime(i)) {
-        if (static_cast<std::uint64_t>(i) > limit / product)  // product * i > limit
+        if (i > limit / product)  // product * i > limit
           throw std::invalid_argument(
               "The product of the characteristics in the given interval does not fit into "
               "the element type. Use a larger type or Multi_field_operators instead.");
-        product *= static_cast<std::uint64_t>(i);
+        product *= i;
         primes.push_back(static_cast<Element>(i));
       }
     }

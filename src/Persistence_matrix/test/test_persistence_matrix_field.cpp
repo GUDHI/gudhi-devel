@@ -38,7 +38,7 @@ using Gudhi::persistence_fields::Z2_field_element;
 using Gudhi::persistence_fields::Zp_field_element;
 
 template <unsigned int characteristic>
-using Zp_field = Zp_field_element<unsigned int, characteristic>;
+using Zp_field = Zp_field_element<characteristic>;
 
 template <class Z2>
 void test_z2_standard_field_constructors() {
@@ -700,19 +700,19 @@ BOOST_AUTO_TEST_CASE(Field_opposite_and_inverse) {
   test_element_ring_axioms<Z2_field_element>(2);
   test_element_field_inverses<Z2_field_element>(2);
 
-  test_element_ring_axioms<Zp_field_element<unsigned int, 2> >(2);
-  test_element_ring_axioms<Zp_field_element<unsigned int, 5> >(5);
-  test_element_ring_axioms<Zp_field_element<unsigned int, 13> >(13);
-  test_element_field_inverses<Zp_field_element<unsigned int, 5> >(5);
-  test_element_field_inverses<Zp_field_element<unsigned int, 13> >(13);
-  test_element_field_inverses<Zp_field_element<unsigned int, 65537> >(65537);  // inverses computed on demand
-  test_element_ring_axioms<Zp_field_element<std::uint8_t, 7> >(7);
-  test_element_field_inverses<Zp_field_element<std::uint8_t, 127> >(127);
-  test_element_ring_axioms<Zp_field_element<std::uint16_t, 251> >(8);
-  test_element_field_inverses<Zp_field_element<std::uint16_t, 251> >(251);
-  test_element_ring_axioms<Zp_field_element<std::uint64_t, 5> >(5);
-  test_element_field_inverses<Zp_field_element<std::uint64_t, 13> >(13);
-  test_element_ring_axioms<Zp_field_element<std::uint64_t, 2305843009213693951ull> >(6);
+  test_element_ring_axioms<Zp_field_element<2> >(2);
+  test_element_ring_axioms<Zp_field_element<5> >(5);
+  test_element_ring_axioms<Zp_field_element<13> >(13);
+  test_element_field_inverses<Zp_field_element<5> >(5);
+  test_element_field_inverses<Zp_field_element<13> >(13);
+  test_element_field_inverses<Zp_field_element<65537> >(65537);  // inverses computed on demand
+  test_element_ring_axioms<Zp_field_element<7, std::uint8_t> >(7);
+  test_element_field_inverses<Zp_field_element<127, std::uint8_t> >(127);
+  test_element_ring_axioms<Zp_field_element<251, std::uint16_t> >(8);
+  test_element_field_inverses<Zp_field_element<251, std::uint16_t> >(251);
+  test_element_ring_axioms<Zp_field_element<5, std::uint64_t> >(5);
+  test_element_field_inverses<Zp_field_element<13, std::uint64_t> >(13);
+  test_element_ring_axioms<Zp_field_element<2305843009213693951ull, std::uint64_t> >(6);
 
   for (unsigned int p : {2u, 3u, 5u, 13u, 251u}) {
     Shared_Zp_field_element<std::uint64_t>::initialize(p);
@@ -736,9 +736,9 @@ BOOST_AUTO_TEST_CASE(Field_opposite_and_inverse) {
 
 BOOST_AUTO_TEST_CASE(Field_assignments_from_temporaries) {
   test_element_assignments<Z2_field_element>();
-  test_element_assignments<Zp_field_element<unsigned int, 7> >();
-  test_element_assignments<Zp_field_element<std::uint8_t, 7> >();
-  test_element_assignments<Zp_field_element<std::uint64_t, 7> >();
+  test_element_assignments<Zp_field_element<7> >();
+  test_element_assignments<Zp_field_element<7, std::uint8_t> >();
+  test_element_assignments<Zp_field_element<7, std::uint64_t> >();
   Shared_Zp_field_element<>::initialize(7);
   test_element_assignments<Shared_Zp_field_element<> >();
   test_element_assignments<Multi_field_element_with_small_characteristics<2, 7> >();
@@ -754,11 +754,11 @@ BOOST_AUTO_TEST_CASE(Field_assignments_from_temporaries) {
 
 BOOST_AUTO_TEST_CASE(Field_mixed_integer_arithmetic) {
   test_element_mixed_integer_arithmetic<Z2_field_element>(2);
-  test_element_mixed_integer_arithmetic<Zp_field_element<unsigned int, 5> >(5);
-  test_element_mixed_integer_arithmetic<Zp_field_element<unsigned int, 251> >(251);
-  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint8_t, 127> >(127);
-  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint16_t, 251> >(251);
-  test_element_mixed_integer_arithmetic<Zp_field_element<std::uint64_t, 2305843009213693951ull> >(
+  test_element_mixed_integer_arithmetic<Zp_field_element<5> >(5);
+  test_element_mixed_integer_arithmetic<Zp_field_element<251> >(251);
+  test_element_mixed_integer_arithmetic<Zp_field_element<127, std::uint8_t> >(127);
+  test_element_mixed_integer_arithmetic<Zp_field_element<251, std::uint16_t> >(251);
+  test_element_mixed_integer_arithmetic<Zp_field_element<2305843009213693951ull, std::uint64_t> >(
       2305843009213693951ll);
   Shared_Zp_field_element<std::uint64_t>::initialize(13);
   test_element_mixed_integer_arithmetic<Shared_Zp_field_element<std::uint64_t> >(13);
@@ -771,7 +771,7 @@ BOOST_AUTO_TEST_CASE(Field_mixed_integer_arithmetic) {
 
 BOOST_AUTO_TEST_CASE(Field_element_types) {
   // the conversion to an integer returns the value without any loss, whatever the size of the type is
-  using Z61 = Zp_field_element<std::uint64_t, 2305843009213693951ull>;  // 2^61 - 1
+  using Z61 = Zp_field_element<2305843009213693951ull, std::uint64_t>;  // 2^61 - 1
   static_assert(std::is_convertible_v<Z61, std::uint64_t>);
   const Z61 big(2305843009213693950ull);
   const std::uint64_t value = big;
@@ -783,23 +783,23 @@ BOOST_AUTO_TEST_CASE(Field_element_types) {
   BOOST_CHECK(Z61(-1) == big);
   BOOST_CHECK(Z61::get_characteristic() == 2305843009213693951ull);
 
-  using Z63 = Zp_field_element<std::uint64_t, 9223372036854775783ull>;  // largest prime below 2^63
+  using Z63 = Zp_field_element<9223372036854775783ull, std::uint64_t>;  // largest prime below 2^63
   BOOST_CHECK(Z63(-1) * Z63(-1) == Z63(1));
   BOOST_CHECK(Z63(2).get_inverse() * Z63(2) == Z63(1));
   BOOST_CHECK_EQUAL(static_cast<std::uint64_t>(Z63(-1)), 9223372036854775782ull);
   BOOST_CHECK(Z63(std::numeric_limits<std::uint64_t>::max()) ==
               Z63(std::numeric_limits<std::uint64_t>::max() % 9223372036854775783ull));
 
-  using Z31 = Zp_field_element<std::uint32_t, 2147483647u>;
+  using Z31 = Zp_field_element<2147483647u, std::uint32_t>;
   BOOST_CHECK_EQUAL(static_cast<std::uint32_t>(Z31(-1)), 2147483646u);
   BOOST_CHECK(Z31(2).get_inverse() == Z31(1073741824u));
 
-  using Z127 = Zp_field_element<std::uint8_t, 127>;
+  using Z127 = Zp_field_element<127, std::uint8_t>;
   const std::uint8_t small_value = Z127(-1);
   BOOST_CHECK_EQUAL(static_cast<int>(small_value), 126);
   BOOST_CHECK(Z127(200) == Z127(73));
   BOOST_CHECK(Z127(126) * Z127(126) == Z127(1));
-  using Z251 = Zp_field_element<std::uint16_t, 251>;
+  using Z251 = Zp_field_element<251, std::uint16_t>;
   BOOST_CHECK_EQUAL(static_cast<int>(static_cast<std::uint16_t>(Z251(250) + Z251(250))), 249);
 
   // 64 bits multi-fields give the same results than the GMP ones
