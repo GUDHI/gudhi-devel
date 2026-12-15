@@ -32,6 +32,10 @@ namespace nb = nanobind;
 
 using gsti = Gudhi::Simplex_tree_interface;
 using gpers = Gudhi::Persistent_cohomology_interface<gsti>;
+using Complex_iterator = gsti::Complex_simplex_iterator;
+using Skeleton_iterator = gsti::Skeleton_simplex_iterator;
+using Boundary_iterator = gsti::Boundary_simplex_iterator;
+using Dimension_iterator = gsti::Dimension_simplex_iterator;
 
 gsti deserialize_from_python(const nb::ndarray<const char, nb::ndim<1>, nb::numpy> &state)
 {
@@ -191,23 +195,41 @@ some of those simplices are already present with a higher filtration value, thei
       .def("_insert_batch_vertices",
            &gsti::insert_batch_vertices<std::vector<int>>,
            nb::call_guard<nb::gil_scoped_release>())
-      .def("get_star", &gsti::get_star, nb::arg("simplex"), R"doc(
-This function returns the star of a given N-simplex.
+      .def("get_star", 
+          [](gsti& self, const gsti::Simplex& simplex, bool with_filtration_values) -> nb::object {
+           if (with_filtration_values)
+              return nb::cast(self.get_filtered_star(simplex));
+            else
+              return nb::cast(self.get_star(simplex));
+          }, nb::arg("simplex"), nb::arg("with_filtration_values") = true, R"doc(
+This function returns the star of a given N-simplex and, if `with_filtration_values` set to `True` (default value),
+their given filtration values.
 
 :param simplex: The N-simplex, represented by a list of vertex.
 :type simplex: list of int
-:returns:  The (simplices of the) star of a simplex.
-:rtype:  list of tuples(simplex, filtration)
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
+:returns:  The (simplices of the) cofaces of a simplex.
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
            )doc")
-      .def("get_cofaces", &gsti::get_cofaces, nb::arg("simplex"), nb::arg("dimension"), R"doc(
-This function returns the cofaces of a given N-simplex with a given codimension.
+      .def("get_cofaces", 
+          [](gsti& self, const gsti::Simplex& simplex, int codimension, bool with_filtration_values) -> nb::object {
+           if (with_filtration_values)
+              return nb::cast(self.get_filtered_cofaces(simplex, codimension));
+            else
+              return nb::cast(self.get_cofaces(simplex, codimension));
+          }, nb::arg("simplex"), nb::arg("codimension"), nb::arg("with_filtration_values") = true, R"doc(
+This function returns the cofaces of a given N-simplex with a given codimension and, if `with_filtration_values` set to
+`True` (default value), their given filtration values.
 
 :param simplex: The N-simplex, represented by a list of vertex.
 :type simplex: list of int
 :param codimension: The codimension. If codimension = 0, all cofaces are returned (equivalent of get_star function)
 :type codimension: int
-:returns:  The (simplices of the) cofaces of a simplex
-:rtype:  list of tuples(simplex, filtration)
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
+:returns:  The (simplices of the) cofaces of a simplex.
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
            )doc")
       .def("expansion",
            &gsti::expansion,
@@ -328,11 +350,21 @@ Equality operator in order to compare 2 SimplexTree data structures.
 :returns: `True` if the 2 complexes have the same simplices with the same filtration values, `False` otherwise.
 :rtype: bool
            )doc")
-      .def("get_simplices", &gsti::get_simplex_python_iterator, R"doc(
-This function returns an iterator over simplices and their given filtration values.
+      .def("get_simplices", 
+          [](gsti& self, bool with_filtration_values) -> nb::object {
+            if (with_filtration_values)
+              return nb::cast(self.get_simplex_python_iterator<gsti::Simplex_filtration_iterator<Complex_iterator>>());
+            else
+              return nb::cast(self.get_simplex_python_iterator<gsti::Simplex_iterator<Complex_iterator>>());
+          }, nb::arg("with_filtration_values") = true, R"doc(
+This function returns an iterator over simplices and, if `with_filtration_values` set to `True` (default value), their
+given filtration values.
+
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
 
 :returns:  The simplices.
-:rtype:  Iterator over tuples(simplex, filtration)
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
           )doc")
       .def("get_filtration", &gsti::get_filtration_python_iterator, R"doc(
 This function returns an iterator over simplices and their given
@@ -341,31 +373,73 @@ filtration values sorted by increasing filtration values.
 :returns:  The simplices sorted by increasing filtration values.
 :rtype:  Iterator over tuples(simplex, filtration)
           )doc")
-      .def("get_skeleton", &gsti::get_skeleton_python_iterator, nb::arg("dimension"), R"doc(
-This function returns an iterator over the (simplices of the) skeleton of a maximum given dimension.
+      .def("get_skeleton", 
+          [](gsti& self, int dimension, bool with_filtration_values) -> nb::object {
+           if (with_filtration_values)
+              return nb::cast(
+                self.get_skeleton_python_iterator<gsti::Simplex_filtration_iterator<Skeleton_iterator>>(dimension)
+              );
+            else
+              return nb::cast(
+                self.get_skeleton_python_iterator<gsti::Simplex_iterator<Skeleton_iterator>>(dimension)
+              );
+          }, nb::arg("dimension"), nb::arg("with_filtration_values") = true, R"doc(
+This function returns an iterator over the (simplices of the) skeleton of a maximum given dimension and, if
+`with_filtration_values` set to `True` (default value), their given filtration values.
 
 :param dimension: The skeleton dimension value.
 :type dimension: int
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
+
 :returns:  The (simplices of the) skeleton of a maximum dimension.
-:rtype:  Iterator over tuples(simplex, filtration)
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
           )doc")
-      .def("get_boundaries", &gsti::get_boundary_python_iterator, nb::arg("simplex"), R"doc(
-This function returns an iterator over the boundaries of a given N-simplex.
+      .def("get_boundaries", 
+          [](gsti& self, const gsti::Simplex& spx, bool with_filtration_values) -> nb::object {
+           if (with_filtration_values)
+              return nb::cast(
+                self.get_boundary_python_iterator<gsti::Simplex_filtration_iterator<Boundary_iterator>>(spx)
+              );
+            else
+              return nb::cast(
+                self.get_boundary_python_iterator<gsti::Simplex_iterator<Boundary_iterator>>(spx)
+              );
+          }, nb::arg("dimension"), nb::arg("with_filtration_values") = true, R"doc(
+This function returns an iterator over the boundaries of a given N-simplex and, if `with_filtration_values` set to
+`True` (default value), their given filtration values.
 If you do not need the filtration values, the boundary can also be obtained as
 :code:`itertools.combinations(simplex,len(simplex)-1)`.
 
 :param simplex: The N-simplex, represented by a list of vertex.
 :type simplex: list of int.
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
+
 :returns:  The (simplices of the) boundary of a simplex
-:rtype:  Iterator over tuples(simplex, filtration)
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
           )doc")
-      .def("get_simplices_by_dimension", &gsti::get_simplex_by_dimension_python_iterator, nb::arg("dimension"), R"doc(
-This function returns an iterator over the simplices of a given dimension.
+      .def("get_simplices_by_dimension", 
+          [](gsti& self, int dimension, bool with_filtration_values) -> nb::object {
+           if (with_filtration_values)
+              return nb::cast(
+                self.get_simplex_by_dimension_python_iterator<gsti::Simplex_filtration_iterator<Dimension_iterator>>(dimension)
+              );
+            else
+              return nb::cast(
+                self.get_simplex_by_dimension_python_iterator<gsti::Simplex_iterator<Dimension_iterator>>(dimension)
+              );
+          }, nb::arg("dimension"), nb::arg("with_filtration_values") = true, R"doc(
+This function returns an iterator over the simplices and, if `with_filtration_values` set to `True` (default value),
+their given filtration values of a given dimension.
 
 :param dimension: The dimension value.
 :type dimension: int
+:param with_filtration_values: Modify the return type to return also filtration values or not.
+:type with_filtration_values: bool.
+
 :returns:  The simplices with a given dimension.
-:rtype:  Iterator over tuples(simplex, filtration)
+:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
           )doc")
       .def("expansion_with_blockers",
            &gsti::expansion_with_blockers_callback,
