@@ -766,3 +766,44 @@ def test_euler_characteristic():
     assert np.array_equal(dims, [8, 13, 6, 1])
 
     assert st.euler_characteristic() == 0
+
+def test_get_simplices_by_dimension():
+    st = SimplexTree()
+    st.insert([0, 1, 2], 0.3)
+    st.insert([0, 3], 0.2)
+    st.insert([3, 4, 5], 0.3)
+    st.insert([2, 5], 0.2)
+    
+    # test at the limit
+    assert list(st.get_simplices_by_dimension(3)) == []
+    assert list(st.get_simplices_by_dimension(-1)) == []
+    
+    simplices = []
+    for simplex, filtration in st.get_simplices_by_dimension(0):
+        print(f"{simplex=} {filtration=}")
+        assert filtration in [0.2, 0.3]
+        assert simplex in [[0], [1], [2], [3], [4], [5]]
+        simplices.append(simplex)
+
+    skeleton = [simplex for simplex, _ in st.get_skeleton(0)]
+    assert sorted(skeleton) == sorted(simplices)
+
+    for simplex, filtration in st.get_simplices_by_dimension(1):
+        print(f"{simplex=} {filtration=}")
+        assert simplex in [[0, 1], [0, 2], [0, 3], [1, 2], [2, 5], [3, 4], [3, 5], [4, 5]]
+        assert filtration in [0.2, 0.3]
+        # simplices now contains dimension 0 and 1 - important for the next test out of the loop
+        simplices.append(simplex)
+
+    skeleton = [simplex for simplex, _ in st.get_skeleton(1)]
+    assert sorted(skeleton) == sorted(simplices)
+
+    for simplex, filtration in st.get_simplices_by_dimension(2):
+        print(f"{simplex=} {filtration=}")
+        assert simplex in [[0, 1, 2], [3, 4, 5]]
+        assert filtration == 0.3
+        # simplices now contains dimension 0, 1 and 2 - important for the next test out of the loop
+        simplices.append(simplex)
+
+    skeleton = [simplex for simplex, _ in st.get_skeleton(2)]
+    assert sorted(skeleton) == sorted(simplices)
