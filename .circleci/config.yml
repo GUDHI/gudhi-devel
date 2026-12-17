@@ -121,7 +121,9 @@ jobs:
       - attach_workspace:
           at: . # workspace is restored here. cf. python job - persist_to_workspace
       - run:
-          name: Test python module and generate coverage report. Finaly test python examples
+          name: Test python module and generate coverage report
+          # pytest + cov-report for UT
+          # "ctest -E test_" to skip UT and test the examples
           command: |
             cd build/version/python
             python -B -m pytest test/*.py --cov-report html --cov=gudhi

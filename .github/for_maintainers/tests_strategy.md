@@ -22,7 +22,7 @@ build and tests timings (about 30 minutes). Builds and tests include:
 * python (here the WITH_GUDHI_REMOTE_TEST option is enabled which adds datasets fetching test)
 
 Doxygen (C++) is not generated.
-(cf. `azure-pipelines.yml`)
+(cf. `.github/workflows/build-and-test-windows.yml`)
 
 C++ third parties installation is done thanks to [vcpkg](https://github.com/microsoft/vcpkg/).
 In case of an installation issue, check in [vcpkg issues](https://github.com/microsoft/vcpkg/issues).
@@ -38,7 +38,7 @@ negligible compared to build and tests timings (about 30 minutes). Builds and te
 * python (here the WITH_GUDHI_REMOTE_TEST option is enabled which adds datasets fetching test)
 * Doxygen (C++)
 
-(cf. `azure-pipelines.yml`)
+(cf. `.github/workflows/build-and-test-macos.yml`)
 
 C++ third parties installation is done thanks to [brew](https://formulae.brew.sh/formula/).
 In case of an installation issue, check in formula issues.
@@ -84,7 +84,7 @@ This docker image is based on `quay.io/pypa/manylinux_2_28_x86_64` and C++ third
 
 cf. [docker images](tests_strategy#docker-images) section for more details
 
-#### Docker images
+## Docker images
 
 The docker images are automatically generated on each releases of `https://github.com/GUDHI/gudhi-deploy/`. These images are stored on the GitHub docker registry:
 * `ghcr.io/gudhi/gudhi-deploy/ci_for_gudhi`
@@ -101,3 +101,8 @@ Once this is done, it is up to the developper to update on `https://github.com/G
 * `.circleci/config.yml`
 * `.github/workflows/pip-build-linux.yml`
 * `.github/workflows/sanitize-unitary-tests-linux.yml`
+
+## Frugality
+
+If your change only concerns a comment or a file that has no impact on the code, nor the documentation, it is possible
+to skip the entire CI by adding in your git commit message the magic words `[skip ci]`
