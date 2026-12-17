@@ -710,10 +710,23 @@ inline Naive_vector_column<Master_matrix, Support>& Naive_vector_column<Master_m
 
   if constexpr (!Master_matrix::Option_list::is_z2) {
     auto prep = Master_matrix::prepare_multiplier(val, *operators_);
-    for (Entry* entry : column_) {
+    auto curr = column_.begin();
+    for (auto it = column_.begin(); it != column_.end(); ++it) {
+      Entry* entry = *it;
       entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
-      if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+      if (entry->get_element() == Field_operators::get_additive_identity()) {
+        if constexpr (Master_matrix::isNonBasic && !Master_matrix::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          _delete_entry(entry);
+        }
+      } else {
+        if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+        if (curr != it) *curr = std::move(*it);
+        ++curr;
+      }
     }
+    column_.erase(curr, column_.end());
   }
 
   return *this;
@@ -925,7 +938,10 @@ inline bool Naive_vector_column<Master_matrix, Support>::_add(const Entry_range&
   auto pivotIsZeroed = detail::_generic_add_to_column(
       column,
       *this,
-      [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
+      [&](typename Column_support::iterator& itTarget) { 
+        newColumn.push_back(*itTarget);
+        ++itTarget;
+      },
       [&](typename Entry_range::const_iterator& itSource,
           [[maybe_unused]] const typename Column_support::iterator& itTarget) {
         _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
@@ -938,7 +954,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_add(const Entry_range&
       [&](typename Column_support::iterator& itTarget) {
         while (itTarget != column_.end()) {
           newColumn.push_back(*itTarget);
-          itTarget++;
+          ++itTarget;
         }
       });
 
@@ -970,16 +986,26 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_target_and_ad
   if constexpr (!Master_matrix::Option_list::is_z2) {
     Column_support newColumn;
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
-
     auto prep = Master_matrix::prepare_multiplier(val, *operators_);
+    auto remove_if_zero_and_advance = [&](typename Column_support::iterator& itTarget) {
+      Entry* entryTarget = *itTarget;
+      entryTarget->get_element() = Master_matrix::multiply_prepared(entryTarget->get_element(), prep, *operators_);
+      if (entryTarget->get_element() == Field_operators::get_additive_identity()) {
+        if constexpr (Master::isNonBasic && !Master::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          _delete_entry(itTarget);
+        }
+      } else {
+        if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entryTarget);
+        newColumn.push_back(entryTarget);
+        ++itTarget;
+      }
+    };
     auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
-        [&](Entry* entryTarget) {
-          entryTarget->get_element() = Master_matrix::multiply_prepared(entryTarget->get_element(), prep, *operators_);
-          if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entryTarget);
-          newColumn.push_back(entryTarget);
-        },
+        remove_if_zero_and_advance,
         [&](typename Entry_range::const_iterator& itSource, const typename Column_support::iterator& itTarget) {
           _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
         },
@@ -990,11 +1016,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_target_and_ad
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
         [&](typename Column_support::iterator& itTarget) {
           while (itTarget != column_.end()) {
-            (*itTarget)->get_element() =
-                Master_matrix::multiply_prepared((*itTarget)->get_element(), prep, *operators_);
-            if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(**itTarget);
-            newColumn.push_back(*itTarget);
-            itTarget++;
+            remove_if_zero_and_advance(itTarget);
           }
         });
 
@@ -1029,11 +1051,20 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_source_and_ad
     auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
-        [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
+        [&](typename Column_support::iterator& itTarget) {
+          newColumn.push_back(*itTarget);
+          ++itTarget;
+        },
         [&](typename Entry_range::const_iterator& itSource, const typename Column_support::iterator& itTarget) {
-          Entry* newEntry = _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
-          newEntry->get_element() = Master_matrix::multiply_prepared(newEntry->get_element(), prep, *operators_);
-          if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*newEntry);
+          auto val = Master::multiply_prepared(itSource->get_element(), prep, *operators_);
+          if (val == Field_operators::get_additive_identity()) {
+            if constexpr (Master::isNonBasic && !Master::Option_list::is_of_boundary_type) {
+              throw std::invalid_argument("Invalid operation for Chain matrices.");
+            }
+          } else {
+            Entry* entry = _insert_entry(newColumn, itSource->get_row_index(), val);
+            if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+          }
         },
         [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
           targetElement =
@@ -1043,7 +1074,7 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_source_and_ad
         [&](typename Column_support::iterator& itTarget) {
           while (itTarget != column_.end()) {
             newColumn.push_back(*itTarget);
-            itTarget++;
+            ++itTarget;
           }
         });
 

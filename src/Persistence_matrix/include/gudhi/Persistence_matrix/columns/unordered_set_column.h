@@ -32,6 +32,7 @@
 #include <unordered_set>
 #endif
 
+#include <gudhi/Debug_utils.h>
 #include <gudhi/Persistence_matrix/allocators/entry_constructors.h>
 #include <gudhi/Persistence_matrix/columns/column_utilities.h>
 
@@ -241,6 +242,9 @@ class Unordered_set_column : public Master_matrix::Row_access_option,
   Column_support column_;
   Field_operators const* operators_;
   Entry_constructor* entryPool_;
+
+  template <class Column>
+  friend void detail::_generic_multiply_column_with_scalar(Column& target, const typename Column::Field_element& val);
 
   void _delete_entry(typename Column_support::iterator& it);
   Entry* _insert_entry(ID_index rowIndex, const Field_element& value);
@@ -669,27 +673,7 @@ inline Unordered_set_column<Master_matrix>& Unordered_set_column<Master_matrix>:
 template <class Master_matrix>
 inline Unordered_set_column<Master_matrix>& Unordered_set_column<Master_matrix>::operator*=(const Field_element& v)
 {
-  Field_element val = Master_matrix::get_coefficient_value(v, operators_);
-
-  if (val == Field_operators::get_additive_identity()) {
-    if constexpr (Master_matrix::isNonBasic && !Master_matrix::Option_list::is_of_boundary_type) {
-      throw std::invalid_argument("A chain column should not be multiplied by 0.");
-    } else {
-      clear();
-    }
-    return *this;
-  }
-
-  if (val == Field_operators::get_multiplicative_identity()) return *this;
-
-  if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
-    for (Entry* entry : column_) {
-      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
-      if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
-    }
-  }
-
+  detail::_generic_multiply_column_with_scalar(*this, v);
   return *this;
 }
 
@@ -925,16 +909,26 @@ inline bool Unordered_set_column<Master_matrix>::_generic_add(const Entry_range&
   bool pivotIsZeroed = false;
 
   for (const Entry& entry : source) {
+    GUDHI_CHECK(entry.get_element() != 0, std::invalid_argument("Source column should not have zero entries."));
     Entry* newEntry;
     if constexpr (Master_matrix::Option_list::has_row_access) {
       newEntry = entryPool_->construct(RA_opt::get_column_index(), entry.get_row_index());
     } else {
       newEntry = entryPool_->construct(entry.get_row_index());
     }
+    // TODO: only insert when non-zero to avoid the remove
     auto res = column_.insert(newEntry);
     if (res.second) {
       std::forward<F1>(process_source)(entry, newEntry);
-      if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::insert_entry(entry.get_row_index(), newEntry);
+      if (newEntry->get_element() == Field_operators::get_additive_identity()) {
+        if constexpr (Master_matrix::isNonBasic && !Master_matrix::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          _delete_entry(res.first);
+        }
+      } else {
+        if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::insert_entry(entry.get_row_index(), newEntry);
+      }
     } else {
       entryPool_->destroy(newEntry);
       if constexpr (Master_matrix::Option_list::is_z2) {

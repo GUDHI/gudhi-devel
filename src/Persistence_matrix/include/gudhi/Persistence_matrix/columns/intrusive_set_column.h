@@ -267,6 +267,8 @@ class Intrusive_set_column : public Master_matrix::Row_access_option,
   friend bool detail::_multiply_source_and_add_to_column(const typename Column::Field_element& val,
                                                          const Entry_range& source,
                                                          Column& targetColumn);
+  template <class Column>
+  friend void detail::_generic_multiply_column_with_scalar(Column& target, const typename Column::Field_element& val);
 
   void _delete_entry(iterator& it);
   Entry* _insert_entry(const iterator& position, ID_index rowIndex, const Field_element& value);
@@ -700,27 +702,7 @@ inline Intrusive_set_column<Master_matrix>& Intrusive_set_column<Master_matrix>:
 template <class Master_matrix>
 inline Intrusive_set_column<Master_matrix>& Intrusive_set_column<Master_matrix>::operator*=(const Field_element& v)
 {
-  Field_element val = Master_matrix::get_coefficient_value(v, operators_);
-
-  if (val == Field_operators::get_additive_identity()) {
-    if constexpr (Master_matrix::isNonBasic && !Master_matrix::Option_list::is_of_boundary_type) {
-      throw std::invalid_argument("A chain column should not be multiplied by 0.");
-    } else {
-      clear();
-    }
-    return *this;
-  }
-
-  if (val == Field_operators::get_multiplicative_identity()) return *this;
-
-  if constexpr (!Master_matrix::Option_list::is_z2) {
-    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
-    for (Entry& entry : column_) {
-      entry.get_element() = Master_matrix::multiply_prepared(entry.get_element(), prep, *operators_);
-      if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(entry);
-    }
-  }
-
+  detail::_generic_multiply_column_with_scalar(*this, v);
   return *this;
 }
 

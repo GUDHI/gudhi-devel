@@ -24,6 +24,7 @@
 #include <gmpxx.h>
 #endif
 
+#include <gudhi/Debug_utils.h>
 #include <gudhi/persistence_matrix_options.h>
 
 namespace Gudhi {
@@ -55,8 +56,7 @@ inline void _generic_merge_entry_to_column(Column& targetColumn,
   typename Column::Entry* targetEntry = _get_entry<typename Column::Entry>(itTarget);
 
   if (targetEntry->get_row_index() < itSource->get_row_index()) {
-    std::forward<F1>(process_target)(targetEntry);
-    ++itTarget;
+    std::forward<F1>(process_target)(itTarget);
   } else if (targetEntry->get_row_index() > itSource->get_row_index()) {
     std::forward<F2>(process_source)(itSource, itTarget);
     ++itSource;
@@ -100,6 +100,8 @@ inline bool _generic_add_to_column(const Entry_range& source,
   auto itTarget = target.begin();
   auto itSource = source.begin();
   while (itTarget != target.end() && itSource != source.end()) {
+    GUDHI_CHECK(itSource->get_element() != Column::Field_operators::get_additive_identity(),
+                std::invalid_argument("Source column should not have zero entries."));
     _generic_merge_entry_to_column(targetColumn,
                                    itSource,
                                    itTarget,
@@ -126,7 +128,7 @@ inline bool _add_to_column(const Entry_range& source, Column& targetColumn)
   return _generic_add_to_column(
       source,
       targetColumn,
-      [&]([[maybe_unused]] typename Column::Entry* entryTarget) {},
+      [&](typename Column::Column_support::iterator& itTarget) { ++itTarget; },
       [&](typename Entry_range::const_iterator& itSource, const typename Column::Column_support::iterator& itTarget) {
         targetColumn._insert_entry(itTarget, itSource->get_row_index(), itSource->get_element());
       },
@@ -160,14 +162,25 @@ inline bool _multiply_target_and_add_to_column(const typename Column::Field_elem
   if constexpr (!Column::Master::Option_list::is_z2) {
     auto& operators = *targetColumn.operators_;
     auto prep = Column::Master::prepare_multiplier(val, operators);
+    auto remove_if_zero_and_advance = [&](typename Column::Column_support::iterator& itTarget) {
+      typename Column::Entry* targetEntry = _get_entry<typename Column::Entry>(itTarget);
+      targetEntry->get_element() = Column::Master::multiply_prepared(targetEntry->get_element(), prep, operators);
+      if (targetEntry->get_element() == Column::Field_operators::get_additive_identity()) {
+        if constexpr (Column::Master::isNonBasic && !Column::Master::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          targetColumn._delete_entry(itTarget);
+        }
+      } else {
+        // targetColumn.RA_opt::update_entry(*itTarget) produces an internal compiler error
+        // even though it works in _generic_add_to_column... Probably because of the lambda.
+        if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*targetEntry);
+        ++itTarget;
+      }
+    };
     return _generic_add_to_column(
         source, targetColumn,
-        [&](typename Column::Entry* entryTarget) {
-          entryTarget->get_element() = Column::Master::multiply_prepared(entryTarget->get_element(), prep, operators);
-          // targetColumn.RA_opt::update_entry(*itTarget) produces an internal compiler error
-          // even though it works in _generic_add_to_column... Probably because of the lambda.
-          if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*entryTarget);
-        },
+        remove_if_zero_and_advance,
         [&](typename Entry_range::const_iterator& itSource, const typename Column::Column_support::iterator& itTarget) {
           targetColumn._insert_entry(itTarget, itSource->get_row_index(), itSource->get_element());
         },
@@ -178,10 +191,7 @@ inline bool _multiply_target_and_add_to_column(const typename Column::Field_elem
         [&]([[maybe_unused]] typename Column::Entry* entryTarget) {},
         [&](typename Column::Column_support::iterator& itTarget) {
           while (itTarget != targetColumn.column_.end()) {
-            typename Column::Entry* targetEntry = _get_entry<typename Column::Entry>(itTarget);
-            targetEntry->get_element() = Column::Master::multiply_prepared(targetEntry->get_element(), prep, operators);
-            if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*targetEntry);
-            itTarget++;
+            remove_if_zero_and_advance(itTarget);
           }
         });
   } else {
@@ -206,12 +216,19 @@ inline bool _multiply_source_and_add_to_column(const typename Column::Field_elem
     auto& operators = *targetColumn.operators_;
     auto prep = Column::Master::prepare_multiplier(val, operators);
     return _generic_add_to_column(
-        source, targetColumn, []([[maybe_unused]] typename Column::Entry* entryTarget) {},
+        source,
+        targetColumn,
+        [](typename Column::Column_support::iterator& itTarget) { ++itTarget; },
         [&](typename Entry_range::const_iterator& itSource, const typename Column::Column_support::iterator& itTarget) {
-          typename Column::Entry* entry =
-              targetColumn._insert_entry(itTarget, itSource->get_row_index(), itSource->get_element());
-          entry->get_element() = Column::Master::multiply_prepared(entry->get_element(), prep, operators);
-          if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*entry);
+          auto val = Column::Master::multiply_prepared(itSource->get_element(), prep, operators);
+          if (val == Column::Field_operators::get_additive_identity()) {
+            if constexpr (Column::Master::isNonBasic && !Column::Master::Option_list::is_of_boundary_type) {
+              throw std::invalid_argument("Invalid operation for Chain matrices.");
+            }
+          } else {
+            typename Column::Entry* entry = targetColumn._insert_entry(itTarget, itSource->get_row_index(), val);
+            if constexpr (Column::Master::Option_list::has_row_access) targetColumn.update_entry(*entry);
+          }
         },
         [&](typename Column::Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
           targetElement =
@@ -221,6 +238,45 @@ inline bool _multiply_source_and_add_to_column(const typename Column::Field_elem
         []([[maybe_unused]] typename Column::Column_support::iterator& itTarget) {});
   } else {
     return false;  // we should never arrive here, just to suppress the warning
+  }
+}
+
+template <class Column>
+inline void _generic_multiply_column_with_scalar(Column& target, const typename Column::Field_element& val) {
+  using Op = typename Column::Field_operators;
+  using M = typename Column::Master;
+
+  auto& operators = *target.operators_;
+  typename Column::Field_element realVal = M::get_coefficient_value(val, &operators);
+
+  if (realVal == Op::get_additive_identity()) {
+    if constexpr (M::isNonBasic && !M::Option_list::is_of_boundary_type) {
+      throw std::invalid_argument("A chain column should not be multiplied by 0.");
+    } else {
+      target.clear();
+    }
+    return;
+  }
+
+  if (realVal == Op::get_multiplicative_identity()) return;
+
+  if constexpr (!M::Option_list::is_z2) {
+    auto prep = M::prepare_multiplier(realVal, operators);
+    auto it = target.column_.begin();
+    while (it != target.column_.end()) {
+      typename Column::Entry* entry = _get_entry<typename Column::Entry>(it);
+      entry->get_element() = M::multiply_prepared(entry->get_element(), prep, operators);
+      if (entry->get_element() == Op::get_additive_identity()) {
+        if constexpr (M::isNonBasic && !M::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          target._delete_entry(it);
+        }
+      } else {
+        if constexpr (M::Option_list::has_row_access) target.update_entry(*entry);
+        ++it;
+      }
+    }
   }
 }
 

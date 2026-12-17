@@ -358,6 +358,15 @@ add_executable_with_targets(Persistence_matrix_test_persistence_matrix_matrix_zp
 target_compile_options(Persistence_matrix_test_persistence_matrix_matrix_zp_chain_barcode_id_idx_col_max_dim PUBLIC ${COL_TYPE} -DPM_TEST_ID_IDX -DPM_TEST_MAX_DIM)
 gudhi_add_boost_test(Persistence_matrix_test_persistence_matrix_matrix_zp_chain_barcode_id_idx_col_max_dim)
 
+### Matrices with Multi-fields
+
+if(GMP_FOUND AND GMPXX_FOUND)
+  add_executable_with_targets(Persistence_matrix_test_persistence_matrix_matrix_multi_base test_persistence_matrix_matrix_multi_base.cpp TBB::tbb)
+  target_compile_options(Persistence_matrix_test_persistence_matrix_matrix_multi_base PUBLIC ${COL_TYPE})
+  target_link_libraries(Persistence_matrix_test_persistence_matrix_matrix_multi_base ${GMP_LIBRARIES} ${GMPXX_LIBRARIES})
+  gudhi_add_boost_test(Persistence_matrix_test_persistence_matrix_matrix_multi_base)
+endif()
+
 ### Field Tests
 
 if(GMP_FOUND AND GMPXX_FOUND)

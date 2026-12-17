@@ -833,9 +833,10 @@ class Matrix
    * Therefore, changing the characteristics after is very likely to invalidate all entry values.
    * @note All reduction algorithms in this module where meant to be used with standard \f$ Z_p \f$ operators and
    * therefore they will consider a multi-field as a \f$ Z_p \f$ field with \f$ p \f$ the product of all prime in
-   * the range. If real multi-field arithmetic is needed, the user is expected to perform the correct ones them-self
-   * through the existing modifying methods (column additions etc.). Is it then recommended to keep all persistence
-   * options disabled (e.g. use @ref Default_options).
+   * the range. As the product is usually non-prime, the behaviour can therefore be undefined. If real multi-field
+   * arithmetic is needed, the user is expected to perform the correct ones them-self through the existing modifying
+   * methods (column additions etc.). Is it then recommended to keep all persistence options disabled
+   * (e.g. use @ref Default_options).
    * 
    * @param min Begining value (included) of the interval to search the primes in. Has to be smaller the `max`.
    * @param max End value (included) of the interval to search the primes in. Has to be greater than `min`.
@@ -1244,7 +1245,7 @@ class Matrix
    *
    * @tparam Entry_range Range of @ref Entry. Needs a begin() and end() method. A column index does not need to be
    * stored in the entries, even if @ref PersistenceMatrixOptions::has_row_access is true.
-   * @param sourceColumn Source @ref Entry range.
+   * @param sourceColumn Source @ref Entry range. Should not contain zero entries.
    * @param coefficient Value to multiply.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
@@ -1282,7 +1283,7 @@ class Matrix
    * @tparam Entry_range Range of @ref Entry. Needs a begin() and end() method. A column index does not need to be
    * stored in the entries, even if @ref PersistenceMatrixOptions::has_row_access is true.
    * @param coefficient Value to multiply.
-   * @param sourceColumn Source @ref Entry range.
+   * @param sourceColumn Source @ref Entry range. Should not contain zero entries.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
   template <class Entry_range, typename Integer_coef>
