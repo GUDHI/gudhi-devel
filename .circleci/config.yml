@@ -148,12 +148,16 @@ jobs:
           command: |
             git submodule sync
             git submodule update --init
-      - attach_workspace:
-          at: . # workspace is restored here. cf. python job - persist_to_workspace
       - run:
           name: Check links from python documentation
           command: |
-            cd build/version/python
+            mkdir build
+            cd build
+            cmake -DWITH_GUDHI_THIRD_PARTY=OFF -DUSER_VERSION_DIR=version ..
+            make user_version
+            cd version
+            cmake -DCMAKE_BUILD_TYPE=Release -DWITH_GUDHI_EXAMPLE=OFF -DWITH_GUDHI_UTILITIES=OFF -DWITH_GUDHI_PYTHON=ON -DWITH_GUDHI_REMOTE_TEST=ON .
+            cd python
             make -j 2 sphinx_linkcheck
             cp -R sphinx /tmp/sphinx
       - store_artifacts:
@@ -422,9 +426,7 @@ workflows:
             - python
       - doxygen
       - bibliography
-  test_doc:
+  doc_check_links:
     when: << pipeline.parameters.sphinx_check_links >>
     jobs:
-      - python_sphinx_check:
-          requires:
-            - python
+      - python_sphinx_check
