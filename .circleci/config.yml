@@ -408,6 +408,8 @@ jobs:
 workflows:
   version: 2
   build:
+    when:
+      not: << pipeline.parameters.sphinx_check_links >>
     jobs:
       - examples_without_cgal_eigen
       - tests_without_cgal_eigen
