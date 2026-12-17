@@ -395,30 +395,9 @@ This function returns an iterator over the (simplices of the) skeleton of a maxi
 :returns:  The (simplices of the) skeleton of a maximum dimension.
 :rtype:  Iterator over tuples(simplex, filtration) or over simplices.
           )doc")
-      .def("get_boundaries", 
-          [](gsti& self, const gsti::Simplex& spx, bool with_filtration_values) -> nb::object {
-           if (with_filtration_values)
-              return nb::cast(
-                self.get_boundary_python_iterator<gsti::Simplex_filtration_iterator<Boundary_iterator>>(spx)
-              );
-            else
-              return nb::cast(
-                self.get_boundary_python_iterator<gsti::Simplex_iterator<Boundary_iterator>>(spx)
-              );
-          }, nb::arg("dimension"), nb::arg("with_filtration_values") = true, R"doc(
-This function returns an iterator over the boundaries of a given N-simplex and, if `with_filtration_values` set to
-`True` (default value), their given filtration values.
-If you do not need the filtration values, the boundary can also be obtained as
-:code:`itertools.combinations(simplex,len(simplex)-1)`.
-
-:param simplex: The N-simplex, represented by a list of vertex.
-:type simplex: list of int.
-:param with_filtration_values: Modify the return type to return also filtration values or not.
-:type with_filtration_values: bool.
-
-:returns:  The (simplices of the) boundary of a simplex
-:rtype:  Iterator over tuples(simplex, filtration) or over simplices.
-          )doc")
+      .def("_get_boundaries",
+          &gsti::get_boundary_python_iterator<gsti::Simplex_filtration_iterator<Boundary_iterator>>)
+      // get_boundary_python_iterator<gsti::Simplex_iterator> is less efficient than itertools
       .def("get_simplices_by_dimension", 
           [](gsti& self, int dimension, bool with_filtration_values) -> nb::object {
            if (with_filtration_values)
