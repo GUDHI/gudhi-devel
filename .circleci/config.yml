@@ -140,6 +140,7 @@ jobs:
   python_sphinx_check:
     docker:
       - image: ghcr.io/gudhi/gudhi-deploy/ci_for_gudhi:2026.09.03
+    resource_class: large # Delaunay complex requires about 5 Gb of RAM to compile
     steps:
       - restore_cache:
           keys:
