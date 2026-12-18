@@ -187,7 +187,7 @@ class Base_matrix_with_column_compression : protected Master_matrix::Matrix_row_
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Base_matrix_with_column_compression(unsigned int numberOfColumns, Column_settings* colSettings);
+  Base_matrix_with_column_compression(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Copy constructor. If @p colSettings is not a null pointer, its value is kept
    * instead of the one in the copied matrix.
@@ -460,7 +460,7 @@ inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_colu
 
 template <class Master_matrix>
 inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_column_compression(
-    unsigned int numberOfColumns,
+    Index numberOfColumns,
     Column_settings* colSettings)
     : RA_opt(numberOfColumns),
       columnClasses_(numberOfColumns),

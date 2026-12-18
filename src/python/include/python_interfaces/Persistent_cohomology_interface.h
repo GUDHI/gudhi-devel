@@ -57,6 +57,9 @@ class Persistent_cohomology_interface
   // TODO: move to the constructors?
   void compute_persistence(int homology_coeff_field, double min_persistence)
   {
+    // TODO: the restriction is not necessary anymore (or at least can be relaxed), but the time the cohomology class
+    // gets properly restructured, it is probably not a bad idea to keep it until the new limit is clear.
+    if (homology_coeff_field > 46337) throw std::invalid_argument("Cohomology field is too large.");
     Base::init_coefficients(homology_coeff_field);
     Base::compute_persistent_cohomology(min_persistence);
   }

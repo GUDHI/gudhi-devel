@@ -218,22 +218,22 @@ class Naive_vector_column : public Master_matrix::Row_access_option,
   Entry_constructor* entryPool_;
 
   template <class Column, class Entry_iterator, typename F1, typename F2, typename F3, typename F4>
-  friend void _generic_merge_entry_to_column(Column& targetColumn,
-                                             Entry_iterator& itSource,
-                                             typename Column::Column_support::iterator& itTarget,
+  friend void detail::_generic_merge_entry_to_column(Column& targetColumn,
+                                                     Entry_iterator& itSource,
+                                                     typename Column::Column_support::iterator& itTarget,
+                                                     F1&& process_target,
+                                                     F2&& process_source,
+                                                     F3&& update_target1,
+                                                     F4&& update_target2,
+                                                     bool& pivotIsZeroed);
+  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
+  friend bool detail::_generic_add_to_column(const Entry_range& source,
+                                             Column& targetColumn,
                                              F1&& process_target,
                                              F2&& process_source,
                                              F3&& update_target1,
                                              F4&& update_target2,
-                                             bool& pivotIsZeroed);
-  template <class Column, class Entry_range, typename F1, typename F2, typename F3, typename F4, typename F5>
-  friend bool _generic_add_to_column(const Entry_range& source,
-                                     Column& targetColumn,
-                                     F1&& process_target,
-                                     F2&& process_source,
-                                     F3&& update_target1,
-                                     F4&& update_target2,
-                                     F5&& finish_target);
+                                             F5&& finish_target);
 
   void _delete_entry(Entry* entry);
   void _delete_entry(typename Column_support::iterator& it);
@@ -708,13 +708,25 @@ inline Naive_vector_column<Master_matrix, Support>& Naive_vector_column<Master_m
 
   if (val == Field_operators::get_multiplicative_identity()) return *this;
 
-  // multiply_inplace needs a non-const reference to element, so even if Z2 never reaches here, it won't compile
-  // without the constexpr, as we are not storing a dummy value just for this purpose.
   if constexpr (!Master_matrix::Option_list::is_z2) {
-    for (Entry* entry : column_) {
-      operators_->multiply_inplace(entry->get_element(), val);
-      if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
+    auto curr = column_.begin();
+    for (auto it = column_.begin(); it != column_.end(); ++it) {
+      Entry* entry = *it;
+      entry->get_element() = Master_matrix::multiply_prepared(entry->get_element(), prep, *operators_);
+      if (entry->get_element() == Field_operators::get_additive_identity()) {
+        if constexpr (Master_matrix::isNonBasic && !Master_matrix::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          _delete_entry(entry);
+        }
+      } else {
+        if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+        if (curr != it) *curr = std::move(*it);
+        ++curr;
+      }
     }
+    column_.erase(curr, column_.end());
   }
 
   return *this;
@@ -923,23 +935,26 @@ inline bool Naive_vector_column<Master_matrix, Support>::_add(const Entry_range&
   Column_support newColumn;
   newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
-  auto pivotIsZeroed = _generic_add_to_column(
+  auto pivotIsZeroed = detail::_generic_add_to_column(
       column,
       *this,
-      [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
+      [&](typename Column_support::iterator& itTarget) { 
+        newColumn.push_back(*itTarget);
+        ++itTarget;
+      },
       [&](typename Entry_range::const_iterator& itSource,
           [[maybe_unused]] const typename Column_support::iterator& itTarget) {
         _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
       },
       [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
         if constexpr (!Master_matrix::Option_list::is_z2)
-          operators_->add_inplace(targetElement, itSource->get_element());
+          operators_->add_inplace_reduced(targetElement, itSource->get_element());
       },
       [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
       [&](typename Column_support::iterator& itTarget) {
         while (itTarget != column_.end()) {
           newColumn.push_back(*itTarget);
-          itTarget++;
+          ++itTarget;
         }
       });
 
@@ -971,28 +986,37 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_target_and_ad
   if constexpr (!Master_matrix::Option_list::is_z2) {
     Column_support newColumn;
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
-
-    auto pivotIsZeroed = _generic_add_to_column(
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
+    auto remove_if_zero_and_advance = [&](typename Column_support::iterator& itTarget) {
+      Entry* entryTarget = *itTarget;
+      entryTarget->get_element() = Master_matrix::multiply_prepared(entryTarget->get_element(), prep, *operators_);
+      if (entryTarget->get_element() == Field_operators::get_additive_identity()) {
+        if constexpr (Master::isNonBasic && !Master::Option_list::is_of_boundary_type) {
+          throw std::invalid_argument("Invalid operation for Chain matrices.");
+        } else {
+          _delete_entry(itTarget);
+        }
+      } else {
+        if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entryTarget);
+        newColumn.push_back(entryTarget);
+        ++itTarget;
+      }
+    };
+    auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
-        [&](Entry* entryTarget) {
-          operators_->multiply_inplace(entryTarget->get_element(), val);
-          if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entryTarget);
-          newColumn.push_back(entryTarget);
-        },
+        remove_if_zero_and_advance,
         [&](typename Entry_range::const_iterator& itSource, const typename Column_support::iterator& itTarget) {
           _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
         },
         [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          operators_->multiply_and_add_inplace_front(targetElement, val, itSource->get_element());
+          targetElement =
+              Master_matrix::multiply_and_add_prepared(targetElement, prep, itSource->get_element(), *operators_);
         },
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
         [&](typename Column_support::iterator& itTarget) {
           while (itTarget != column_.end()) {
-            operators_->multiply_inplace((*itTarget)->get_element(), val);
-            if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(**itTarget);
-            newColumn.push_back(*itTarget);
-            itTarget++;
+            remove_if_zero_and_advance(itTarget);
           }
         });
 
@@ -1023,23 +1047,34 @@ inline bool Naive_vector_column<Master_matrix, Support>::_multiply_source_and_ad
     Column_support newColumn;
     newColumn.reserve(column_.size() + column.size());  // safe upper bound
 
-    auto pivotIsZeroed = _generic_add_to_column(
+    auto prep = Master_matrix::prepare_multiplier(val, *operators_);
+    auto pivotIsZeroed = detail::_generic_add_to_column(
         column,
         *this,
-        [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
+        [&](typename Column_support::iterator& itTarget) {
+          newColumn.push_back(*itTarget);
+          ++itTarget;
+        },
         [&](typename Entry_range::const_iterator& itSource, const typename Column_support::iterator& itTarget) {
-          Entry* newEntry = _insert_entry(newColumn, itSource->get_row_index(), itSource->get_element());
-          operators_->multiply_inplace(newEntry->get_element(), val);
-          if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*newEntry);
+          auto val = Master::multiply_prepared(itSource->get_element(), prep, *operators_);
+          if (val == Field_operators::get_additive_identity()) {
+            if constexpr (Master::isNonBasic && !Master::Option_list::is_of_boundary_type) {
+              throw std::invalid_argument("Invalid operation for Chain matrices.");
+            }
+          } else {
+            Entry* entry = _insert_entry(newColumn, itSource->get_row_index(), val);
+            if constexpr (Master_matrix::Option_list::has_row_access) RA_opt::update_entry(*entry);
+          }
         },
         [&](Field_element& targetElement, typename Entry_range::const_iterator& itSource) {
-          operators_->multiply_and_add_inplace_back(itSource->get_element(), val, targetElement);
+          targetElement =
+              Master_matrix::multiply_and_add_prepared(itSource->get_element(), prep, targetElement, *operators_);
         },
         [&](Entry* entryTarget) { newColumn.push_back(entryTarget); },
         [&](typename Column_support::iterator& itTarget) {
           while (itTarget != column_.end()) {
             newColumn.push_back(*itTarget);
-            itTarget++;
+            ++itTarget;
           }
         });
 
@@ -1066,7 +1101,7 @@ template <class Master_matrix, class Support>
 struct std::hash<Gudhi::persistence_matrix::Naive_vector_column<Master_matrix, Support> > {
   std::size_t operator()(const Gudhi::persistence_matrix::Naive_vector_column<Master_matrix, Support>& column) const
   {
-    return Gudhi::persistence_matrix::hash_column(column);
+    return Gudhi::persistence_matrix::detail::_hash_ordered_column(column);
   }
 };
 

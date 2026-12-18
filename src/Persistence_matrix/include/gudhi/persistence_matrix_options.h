@@ -182,6 +182,20 @@ class RangeTraits
   static constexpr bool has_size = decltype(check_size(std::declval<T>()))::value;
 };
 
+/**
+ * @private
+ */
+template <typename T>
+class FieldTraits {
+ private:
+  static auto check_prepare_multiplier(...) -> std::false_type;
+  template <typename U>
+  static auto check_prepare_multiplier(const U& x) -> decltype(x.prepare_multiplier(0), std::true_type{});
+
+ public:
+  static constexpr bool has_prepared_multiplication = decltype(check_prepare_multiplier(std::declval<T>()))::value;
+};
+
 }  // namespace persistence_matrix
 }  // namespace Gudhi
 
