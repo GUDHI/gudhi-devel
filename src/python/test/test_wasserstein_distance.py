@@ -303,9 +303,84 @@ def test_wasserstein_distance_pot():
 
 
 def test_wasserstein_distance_hera():
-    # Because of bogus workarounds in the GUDHI python wrapper to hera and
-    # https://github.com/anigmetov/hera/issues/14 (assert in debug mode)
-    # hera wasserstein must not be launched with test_matching=True
-    # TODO: Replace with test_matching=True when it will be fixed
-    _basic_wasserstein(hera_wrap(delta=1e-12), 1e-12, test_matching=False)
-    _basic_wasserstein(hera_wrap(delta=0.1), 0.1, test_matching=False)
+    _basic_wasserstein(hera_wrap(delta=1e-12), 1e-12, test_matching=True)
+    _basic_wasserstein(hera_wrap(delta=0.1), 0.1, test_matching=True)
+
+
+def test_wasserstein_distance_hera_matching_edge_cases():
+    # Finite-empty diagram combined with 1D infinite points
+    d1 = np.array([[0.0, 1.0], [4.0, np.inf]])
+    d2 = np.array([[3.0, np.inf]])
+    dist, match = hera(d1, d2, order=1.0, internal_p=np.inf, delta=1e-12, matching=True)
+    assert dist == pytest.approx(1.5, rel=1e-12)
+    assert _same_permuted(match, [[0, -1], [1, 0]])
+
+    # Identical off-diagonal multisets with extra diagonal points
+    d3 = np.array([[0.0, 2.0], [5.0, 5.0], [1.0, 3.0]])
+    d4 = np.array([[1.0, 3.0], [0.0, 2.0]])
+    dist, match = hera(d3, d4, order=2.0, internal_p=2.0, delta=1e-12, matching=True)
+    assert dist == 0.0
+    assert _same_permuted(match, [[0, 1], [1, -1], [2, 0]])
+
+    # Identical diagrams with both finite and infinite points
+    d5 = np.array([[0.0, 2.0], [0.0, np.inf], [1.0, 3.0]])
+    dist, match = hera(d5, d5, order=2.0, internal_p=2.0, delta=1e-12, matching=True)
+    assert dist == 0.0
+    assert _same_permuted(match, [[0, 0], [1, 1], [2, 2]])
+
+    # Diagrams with (-inf, +inf) points
+    d6 = np.array([[-np.inf, np.inf], [0.0, 1.0]])
+    d7 = np.array([[-np.inf, np.inf]])
+    dist, match = hera(d6, d7, order=1.0, internal_p=np.inf, delta=1e-12, matching=True)
+    assert dist == pytest.approx(0.5, rel=1e-12)
+    assert _same_permuted(match, [[0, 0], [1, -1]])
+
+
+def test_hera_equal_finite_part():
+    # Finite points agree up to permutation; only the essential part contributes.
+    a = [[0, 1], [0, np.inf], [2, 3], [4, 4], [-np.inf, np.inf]]
+    b = [[2, 3], [-np.inf, np.inf], [1, np.inf], [0, 1]]
+    assert hera(a, b) == 1
+    dist, pairs = hera(a, b, matching=True)
+    assert dist == 1
+    assert sorted(pairs.tolist()) == [[0, 3], [1, 2], [2, 0], [3, -1], [4, 1]]
+
+    # Duplicate finite coordinates and both (-inf, +inf) and (+inf, -inf) orientations.
+    c = [[0, 1], [0, 1], [-np.inf, np.inf], [np.inf, -np.inf]]
+    d = [[np.inf, -np.inf], [0, 1], [-np.inf, np.inf], [0, 1]]
+    dist, pairs = hera(c, d, order=2.0, matching=True)
+    assert dist == 0
+    assert len(pairs) == 4
+    assert _same_permuted(pairs, [[0, 1], [1, 3], [2, 2], [3, 0]]) or _same_permuted(
+        pairs, [[0, 3], [1, 1], [2, 2], [3, 0]]
+    )
+
+
+@pytest.mark.parametrize("order", [np.inf, -np.inf, np.nan, 0, -1])
+@pytest.mark.parametrize("matching", [False, True])
+def test_hera_invalid_order(order, matching):
+    with pytest.raises(ValueError):
+        hera([[-np.inf, np.inf]], [], order=order, matching=matching)
+
+
+@pytest.mark.parametrize("internal_p", [np.nan, -np.inf, -1.0, 0.0, 0.5])
+@pytest.mark.parametrize("matching", [False, True])
+def test_hera_invalid_internal_p(internal_p, matching):
+    with pytest.raises(ValueError):
+        hera([[0.0, 1.0]], [], internal_p=internal_p, matching=matching)
+
+
+@pytest.mark.parametrize("delta", [np.nan, -0.1, 0.0, -np.inf, np.inf])
+@pytest.mark.parametrize("matching", [False, True])
+def test_hera_invalid_delta(delta, matching):
+    with pytest.raises(ValueError):
+        hera([[0.0, 1.0]], [[0.0, 2.0]], delta=delta, matching=matching)
+
+
+@pytest.mark.parametrize("bad_diag", [[[np.nan, 1.0]], [[0.0, np.nan]], [[np.nan, np.nan]]])
+@pytest.mark.parametrize("matching", [False, True])
+def test_hera_nan_diagram(bad_diag, matching):
+    with pytest.raises(ValueError):
+        hera(bad_diag, [[0.0, 1.0]], matching=matching)
+    with pytest.raises(ValueError):
+        hera([[0.0, 1.0]], bad_diag, matching=matching)
