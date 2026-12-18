@@ -10,6 +10,7 @@
 
 
 import numpy as np
+from numpy.testing import assert_almost_equal
 import pytest
 import warnings
 
@@ -807,3 +808,57 @@ def test_get_simplices_by_dimension():
 
     skeleton = [simplex for simplex, _ in st.get_skeleton(2)]
     assert sorted(skeleton) == sorted(simplices)
+
+def test_simplex_tree_getters_with_and_without_filtrations():
+    # 100 vertices
+    edges = np.transpose(np.triu_indices(100,1))
+    np.random.shuffle(edges)
+    
+    # 150 random edges from the 100 vertices
+    edges = edges[:150]
+    
+    # Random filtration values
+    filtrations = np.random.rand(150)
+    
+    st = SimplexTree()
+    st.insert_batch(np.transpose(edges), filtrations)
+    
+    st.expansion(2)
+    print(f"{st.dimension()} {st.num_simplices()}")
+
+    for stree_getter in [st.get_simplices_by_dimension, st.get_skeleton]:
+        for dim in range(st.dimension()):
+            filt_simplices = list(stree_getter(dim))
+            simplices = list(stree_getter(dim, with_filtration_values=False))
+            for filt_spx, spx in zip(filt_simplices, simplices):
+                assert sorted(spx) == sorted(filt_spx[0])
+                assert_almost_equal(st.filtration(spx), filt_spx[1])
+    
+    filt_simplices = list(st.get_simplices())
+    simplices = list(st.get_simplices(with_filtration_values=False))
+    for filt_spx, spx in zip(filt_simplices, simplices):
+        assert sorted(spx) == sorted(filt_spx[0])
+        assert_almost_equal(st.filtration(spx), filt_spx[1])
+
+    some_simplices = list(st.get_simplices_by_dimension(2, with_filtration_values=False))
+    for simplex in some_simplices:
+        filt_boundaries = list(st.get_boundaries(simplex))
+        boundaries = list(st.get_boundaries(simplex, with_filtration_values=False))
+        for filt_spx, spx in zip(filt_boundaries, boundaries):
+            assert sorted(spx) == sorted(filt_spx[0])
+            assert_almost_equal(st.filtration(spx), filt_spx[1])
+        
+    some_simplices = list(st.get_simplices_by_dimension(1, with_filtration_values=False))
+    for simplex in some_simplices:
+        filt_cofaces = list(st.get_cofaces(simplex, 0))
+        cofaces = list(st.get_cofaces(simplex, 0, with_filtration_values=False))
+        for filt_spx, spx in zip(filt_cofaces, cofaces):
+            assert sorted(spx) == sorted(filt_spx[0])
+            assert_almost_equal(st.filtration(spx), filt_spx[1])
+
+    for simplex in some_simplices:
+        filt_star = list(st.get_star(simplex))
+        star = list(st.get_star(simplex, with_filtration_values=False))
+        for filt_spx, spx in zip(filt_star, star):
+            assert sorted(spx) == sorted(filt_spx[0])
+            assert_almost_equal(st.filtration(spx), filt_spx[1])

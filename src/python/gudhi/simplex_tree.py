@@ -19,6 +19,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 import warnings
 from collections.abc import Callable, Sequence
+import itertools
 
 from gudhi import _simplex_tree_ext as t
 
@@ -443,3 +444,21 @@ class SimplexTree(t._Simplex_tree_python_interface):
             DeprecationWarning,
         )
         super().expansion_with_blockers(max_dim, blocker_func)
+
+    def get_boundaries(self, simplex: list[int],
+                       with_filtration_values: bool = True) -> list[list[int]] | list[tuple[list[int], float]]:
+        """This function returns an iterator over the boundaries of a given N-simplex and, if `with_filtration_values`
+        set to `True` (default value), their given filtration values.
+        
+        :param simplex: The N-simplex, represented by a list of vertex.
+        :type simplex: list of int.
+        :param with_filtration_values: Modify the return type to return also filtration values or not.
+        :type with_filtration_values: bool.
+        
+        :returns:  The (simplices of the) boundary of a simplex
+        :rtype:  Iterator over tuples(simplex, filtration) or over simplices.
+        """
+        if with_filtration_values:
+            return self._get_boundaries(simplex)
+        else:
+            return itertools.combinations(simplex, len(simplex)-1)

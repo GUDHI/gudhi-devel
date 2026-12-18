@@ -57,6 +57,7 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
   using Simplex = std::vector<Vertex_handle>;
   using Simplex_and_filtration = std::pair<Simplex, Filtration_value>;
   using Filtered_simplices = std::vector<Simplex_and_filtration>;
+  using Simplices = std::vector<Simplex>;
   using Skeleton_simplex_iterator = typename Base::Skeleton_simplex_iterator;
   using Complex_simplex_iterator = typename Base::Complex_simplex_iterator;
   using Extended_filtration_data = typename Base::Extended_filtration_data;
@@ -164,7 +165,7 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
     Base::clear_filtration();
   }
 
-  Filtered_simplices get_star(const Simplex& simplex)
+  Filtered_simplices get_filtered_star(const Simplex& simplex)
   {
     Filtered_simplices star;
     for (auto f_simplex : Base::star_simplex_range(Base::find(simplex))) {
@@ -177,7 +178,20 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
     return star;
   }
 
-  Filtered_simplices get_cofaces(const Simplex& simplex, int dimension)
+  Simplices get_star(const Simplex& simplex)
+  {
+    Simplices star;
+    for (auto f_simplex : Base::star_simplex_range(Base::find(simplex))) {
+      Simplex simplex_star;
+      for (auto vertex : Base::simplex_vertex_range(f_simplex)) {
+        simplex_star.insert(simplex_star.begin(), vertex);
+      }
+      star.push_back(simplex_star);
+    }
+    return star;
+  }
+
+  Filtered_simplices get_filtered_cofaces(const Simplex& simplex, int dimension)
   {
     Filtered_simplices cofaces;
     for (auto f_simplex : Base::cofaces_simplex_range(Base::find(simplex), dimension)) {
@@ -186,6 +200,19 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
         simplex_coface.insert(simplex_coface.begin(), vertex);
       }
       cofaces.push_back(std::make_pair(simplex_coface, Base::filtration(f_simplex)));
+    }
+    return cofaces;
+  }
+
+  Simplices get_cofaces(const Simplex& simplex, int dimension)
+  {
+    Simplices cofaces;
+    for (auto f_simplex : Base::cofaces_simplex_range(Base::find(simplex), dimension)) {
+      Simplex simplex_coface;
+      for (auto vertex : Base::simplex_vertex_range(f_simplex)) {
+        simplex_coface.insert(simplex_coface.begin(), vertex);
+      }
+      cofaces.push_back(simplex_coface);
     }
     return cofaces;
   }
@@ -284,13 +311,58 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
     Simplex_and_filtration value_;
   };
 
+  template <class Iterator>
+  class Simplex_iterator : public boost::iterator_facade<Simplex_iterator<Iterator>,
+                                                         const Simplex&,
+                                                         boost::forward_traversal_tag,
+                                                         const Simplex&>
+  {
+   public:
+    Simplex_iterator(const Iterator& end) : curr_(end), end_(end), tree_(nullptr) {}
+
+    Simplex_iterator(const Iterator& start, const Iterator& end, Simplex_tree_interface* tree)
+        : curr_(start), end_(end), tree_(tree)
+    {
+      if (curr_ != end_) _retrieve_value();
+    }
+
+   private:
+    friend class boost::iterator_core_access;
+
+    bool equal(Simplex_iterator const& other) const { return curr_ == other.curr_; }
+
+    const Simplex& dereference() const { return value_; }
+
+    void increment()
+    {
+      ++curr_;
+      if (curr_ != end_) _retrieve_value();
+    }
+
+    void _retrieve_value()
+    {
+      Simplex& simplex = value_;
+      simplex.clear();
+      for (auto vertex : tree_->simplex_vertex_range(*curr_)) {
+        simplex.push_back(vertex);
+      }
+      std::reverse(simplex.begin(), simplex.end());
+    }
+
+    Iterator curr_;
+    Iterator end_;
+    Simplex_tree_interface* tree_;
+    Simplex value_;
+  };
+  
+  template<class Spx_iterator>
   auto get_simplex_python_iterator()
   {
     return nanobind::make_iterator(
         nanobind::type<Simplex_tree_interface>(),
         "simplex_iterator",
-        Simplex_filtration_iterator(Complex_simplex_iterator(this), Complex_simplex_iterator(), this),
-        Simplex_filtration_iterator(Complex_simplex_iterator()));
+        Spx_iterator(Complex_simplex_iterator(this), Complex_simplex_iterator(), this),
+        Spx_iterator(Complex_simplex_iterator()));
   }
 
   auto get_filtration_python_iterator()
@@ -302,15 +374,17 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
                                    Simplex_filtration_iterator(r.end()));
   }
 
+  template<class Spx_iterator>
   auto get_skeleton_python_iterator(int dimension)
   {
     return nanobind::make_iterator(
         nanobind::type<Simplex_tree_interface>(),
         "skeleton_iterator",
-        Simplex_filtration_iterator(Skeleton_simplex_iterator(this, dimension), Skeleton_simplex_iterator(), this),
-        Simplex_filtration_iterator(Skeleton_simplex_iterator()));
+        Spx_iterator(Skeleton_simplex_iterator(this, dimension), Skeleton_simplex_iterator(), this),
+        Spx_iterator(Skeleton_simplex_iterator()));
   }
 
+  template<class Spx_iterator>
   auto get_boundary_python_iterator(const Simplex& simplex)
   {
     auto bd_sh = Base::find(simplex);
@@ -318,17 +392,18 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
     return nanobind::make_iterator(
         nanobind::type<Simplex_tree_interface>(),
         "boundary_iterator",
-        Simplex_filtration_iterator(Boundary_simplex_iterator(this, bd_sh), Boundary_simplex_iterator(this), this),
-        Simplex_filtration_iterator(Boundary_simplex_iterator(this)));
+        Spx_iterator(Boundary_simplex_iterator(this, bd_sh), Boundary_simplex_iterator(this), this),
+        Spx_iterator(Boundary_simplex_iterator(this)));
   }
 
+  template<class Spx_iterator>
   auto get_simplex_by_dimension_python_iterator(int dimension)
   {
       return nanobind::make_iterator(
           nanobind::type<Simplex_tree_interface>(),
           "dimension_iterator",
-          Simplex_filtration_iterator(Dimension_simplex_iterator(this, dimension), Dimension_simplex_iterator(), this),
-          Simplex_filtration_iterator(Dimension_simplex_iterator()));
+          Spx_iterator(Dimension_simplex_iterator(this, dimension), Dimension_simplex_iterator(), this),
+          Spx_iterator(Dimension_simplex_iterator()));
   }
 };
 
