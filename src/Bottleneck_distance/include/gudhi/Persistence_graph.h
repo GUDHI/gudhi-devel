@@ -93,7 +93,8 @@ template <typename Persistence_diagram1, typename Persistence_diagram2, typename
 Persistence_graph::Persistence_graph(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2,
                                      double e, Indices indices)
     : b_alive(0.) {
-  constexpr bool indexed = bottleneck_detail::records_pair<Indices>;
+  // Without static, MSVC rejects if constexpr (indexed) in the lambdas below (C2131).
+  static constexpr bool indexed = bottleneck_detail::records_pair<Indices>;
   using Coordinate = std::conditional_t<indexed, std::pair<double, int>, double>;
   std::vector<Coordinate> u_alive, v_alive, u_nalive, v_nalive;
   int u_inf = 0;
