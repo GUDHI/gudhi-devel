@@ -8,10 +8,16 @@
  *      - 2025/01 Vincent Rouvreau: Use nanobind instead of PyBind11 for python bindings. Merge of bottleneck.cc and
  *          wasserstein.cc, because nanobind doesn't accept 2 modules named hera
  *      - 2025/04 Hannah Schreiber: Re-add possibility of native Python sequences as input
+ *      - 2026/12 cretorscouncil: Upgrade Hera and fix Wasserstein matching reconstruction
  *      - YYYY/MM Author: Description of the modification
  */
 
-#include <cstdint>  // missing in hera/wasserstein.h
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <vector>
 
 #include <nanobind/nanobind.h>
 
@@ -24,7 +30,6 @@ using nanobind::ssize_t;
 #include <hera/bottleneck.h>
 #include <hera/wasserstein.h>
 
-#include <gudhi/Debug_utils.h>
 #include <python_interfaces/diagram_utils.h>
 #include <python_interfaces/numpy_utils.h>
 
@@ -65,6 +70,22 @@ nb::object _wasserstein_distance(const Tensor_dgm& d1,
   auto diag2 = array_to_range_of_pairs(d2_view, _make_hera_point);
   int n1 = boost::size(diag1);
   int n2 = boost::size(diag2);
+
+  if (!(wasserstein_power >= 1 && std::isfinite(wasserstein_power)))
+    throw nb::value_error("order must be finite and at least 1");
+  if (!((internal_p >= 1 && std::isfinite(internal_p)) || (std::isinf(internal_p) && internal_p > 0)))
+    throw nb::value_error("internal_p must be at least 1 or +inf");
+  if (!(delta > 0 && std::isfinite(delta)))
+    throw nb::value_error("delta must be positive and finite");
+
+  auto check_no_nan = [](const auto& diag) {
+    for (const auto& p : diag) {
+      if (std::isnan(p[0]) || std::isnan(p[1])) throw nb::value_error("diagrams cannot contain NaN values");
+    }
+  };
+  check_no_nan(diag1);
+  check_no_nan(diag2);
+
   hera::AuctionResult<double> res;
   double dist;
 
@@ -90,81 +111,39 @@ nb::object _wasserstein_distance(const Tensor_dgm& d1,
 
   if (dist == std::numeric_limits<double>::infinity()) return nb::make_tuple(dist, nb::none());
 
-  // bug in Hera, matching_a_to_b_ is empty if one diagram is empty or both diagrams contain the same points
-  if (res.matching_a_to_b_.size() == 0) {
-    if (n1 == 0) {  // diag1 is empty
-      auto matching = new int[2 * n2];
-      int i = 0;
-      for (int j = 0; j < n2; ++j) {
-        matching[i] = -1;
-        matching[i + 1] = j;
-        i += 2;
-      }
-      return nb::make_tuple(dist, _wrap_as_numpy_array(matching, n2, 2));
-    }
-    if (n2 == 0) {  // diag2 is empty
-      auto matching = new int[2 * n1];
-      int i = 0;
-      for (int j = 0; j < n1; ++j) {
-        matching[i] = j;
-        matching[i + 1] = -1;
-        i += 2;
-      }
-      return nb::make_tuple(dist, _wrap_as_numpy_array(matching, n1, 2));
-    }
-    // The only remaining case should be that the 2 diagrams are identical, but possibly shuffled
-    GUDHI_CHECK(n1 == n2, "unexpected bug in Hera?");
-    std::vector v1(boost::begin(diag1), boost::end(diag1));
-    std::vector v2(boost::begin(diag2), boost::end(diag2));
-    std::sort(v1.begin(), v1.end());
-    std::sort(v2.begin(), v2.end());
-    auto matching = new int[2 * n1];
-    int j = 0;
-    for (int i = 0; i < n1; ++i) {
-      GUDHI_CHECK(v1[i][0] == v2[i][0] && v1[i][1] == v2[i][1], "unexpected bug in Hera?");
-      matching[j] = v1[i].get_id();
-      matching[j + 1] = v2[i].get_id();
-      j += 2;
-    }
-    return nb::make_tuple(dist, _wrap_as_numpy_array(matching, n1, 2));
+  std::vector<std::array<int, 2>> pairs;
+  pairs.reserve(n1 + n2);
+  for (auto [i, j] : res.matching_a_to_b_)
+    if (i >= 0 || j >= 0) pairs.push_back({std::max(i, -1), std::max(j, -1)});
+
+  // Hera checks the multiplicities of (-inf, +inf) and (+inf, -inf)
+  // but omits their matches. Keep the two orientations separate.
+  std::array<std::vector<int>, 2> corners;
+  for (const auto& p : diag1) {
+    int i = p.get_id();
+    if (res.matching_a_to_b_.count(i)) continue;
+    if (p[0] != p[1] && std::isinf(p[0]) && std::isinf(p[1]))
+      corners[p[0] > 0 ? 1 : 0].push_back(i);
+    else
+      // An input on the diagonal, or a finite point facing an empty finite part.
+      pairs.push_back({i, -1});
   }
-
-  // bug in Hera, diagonal points are ignored and don't appear in matching_a_to_b_
-  for (auto p : diag1)
-    if (p[0] == p[1]) {
-      auto id = p.get_id();
-      res.matching_a_to_b_[id] = -id - 1;
-    }
-  for (auto p : diag2)
-    if (p[0] == p[1]) {
-      auto id = p.get_id();
-      res.matching_a_to_b_[-id - 1] = id;
-    }
-
-  auto matching = new int[2 * (n1 + n2)];
-  int cur = 0;
-  for (auto x : res.matching_a_to_b_) {
-    if (x.first < 0) {
-      if (x.second < 0) {
-      } else {
-        matching[2 * cur + 0] = -1;
-        matching[2 * cur + 1] = x.second;
-        cur++;
-      }
+  for (const auto& p : diag2) {
+    int j = p.get_id();
+    if (res.matching_b_to_a_.count(j)) continue;
+    if (p[0] != p[1] && std::isinf(p[0]) && std::isinf(p[1])) {
+      auto& ids = corners[p[0] > 0 ? 1 : 0];
+      if (ids.empty()) throw std::runtime_error("Inconsistent Hera matching at infinity");
+      pairs.push_back({ids.back(), j});
+      ids.pop_back();
     } else {
-      if (x.second < 0) {
-        matching[2 * cur + 0] = x.first;
-        matching[2 * cur + 1] = -1;
-        cur++;
-      } else {
-        matching[2 * cur + 0] = x.first;
-        matching[2 * cur + 1] = x.second;
-        cur++;
-      }
+      pairs.push_back({-1, j});
     }
   }
-  // n1+n2 was too much, it only happens if everything matches to the diagonal, so we return matching[:cur,:]
-  return nb::make_tuple(dist, _wrap_as_numpy_array(matching, cur, 2));
+  if (!corners[0].empty() || !corners[1].empty())
+    throw std::runtime_error("Inconsistent Hera matching at infinity");
+
+  return nb::make_tuple(dist, _wrap_as_numpy_array(std::move(pairs)));
 }
 
 NB_MODULE(_hera_ext, m)

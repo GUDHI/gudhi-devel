@@ -5,13 +5,13 @@
 # Copyright (C) 2025 Inria
 #
 # Modification(s):
+#   - 2026/12 cretorscouncil: Remove obsolete #1158 matching=True warning after Hera upgrade
 #   - YYYY/MM Author: Description of the modification
 
 __license__ = "BSD 3-Clause"
 
 import numpy as np
 from numpy.typing import ArrayLike
-import warnings
 
 from gudhi import _hera_ext as t
 
@@ -58,32 +58,20 @@ def wasserstein_distance(
     Parameters:
         X (n x 2 numpy array): First diagram
         Y (n x 2 numpy array): Second diagram
-        order (float): Wasserstein exponent W_q
-        internal_p (float): Internal Minkowski norm L^p in R^2
-        delta (float): Relative error 1+delta
-        matching (bool): if ``True``, computes and returns the optimal matching between X and Y, encoded as a
+        order (float): Wasserstein exponent W_q (1 <= q < infinity)
+        internal_p (float): Internal Minkowski norm L^p in R^2 (1 <= p <= infinity)
+        delta (float): Relative error 1+delta (delta > 0)
+        matching (bool): if ``True``, returns the matching used for the approximate distance, encoded as a
             (n x 2) np.array [...[i,j]...], meaning the i-th point in X is matched to the j-th point in Y, with the
             convention that (-1) represents the diagonal. If the distance between two diagrams is +inf (which happens
             if the cardinalities of essential parts differ) and the matching is requested, it will be set to ``None``
             (any matching is optimal).
-            
-            .. warning::
-            
-                For matching request, please consider using :func:`~gudhi.wasserstein.wasserstein_distance` (POT
-                version) instead. This version with ``matching=True`` is known to have bugs.
 
     Returns:
         float|Tuple[float,numpy.array|None]: Approximate Wasserstein distance W_q(X,Y), and optionally the 
             corresponding matching
     
     """
-    if matching:
-        warnings.warn(
-            """
-            There is known bug (https://github.com/GUDHI/gudhi-devel/issues/1158) when `matching` is set to `True` with
-            the Hera backend. For the moment, we recommend using `gudhi.wasserstein.wasserstein_distance` instead.
-            """, UserWarning)
-        
     return t._wasserstein_distance(
         _diagram_as_numpy_array(X),
         _diagram_as_numpy_array(Y),
