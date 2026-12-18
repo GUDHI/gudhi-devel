@@ -10,6 +10,11 @@ Below is a list of changes:
 - [Module](link)
      - **...**
 
+- Bottleneck distance [C++](https://gudhi.inria.fr/doc/latest/group__bottleneck__distance.html) and [Python](https://gudhi.inria.fr/python/latest/bottleneck_distance_user.html)
+     - Fix rounding errors that could make the native distance asymmetric and account for filtering in the additive error bound.
+     - Speed up matching and avoid quadratic storage for exact computations.
+     - Add an optional relative tolerance `delta`, which can be combined with the absolute tolerance `e`.
+
 - Simplex tree [`[Python`](https://gudhi.inria.fr/python/latest/simplex_tree_ref.html)
      - `expansion_with_blocker` is deprecated. Please consider using `expansion_with_blockers`.
 

@@ -230,6 +230,13 @@ BOOST_AUTO_TEST_CASE(bottleneck_closed_box) {
   std::vector<std::pair<double, double>> a(11, {1., 4.}), b(11, {0.3, 4.});
   a.back().second = b.back().second = 10.;
   check_bottleneck_counterexample(a, b, 0.7);
+
+  // The nested-interval shortcut bypasses the CGAL tree. Exercise its
+  // closed-box predicate directly at the critical radius as well.
+  Persistence_graph g(a, b, 0.);
+  Neighbors_finder nf(g, 0.7);
+  for (int i = 0; !g.on_the_v_diagonal(i); ++i) nf.add(i);
+  BOOST_CHECK_EQUAL(nf.pull_all_near(0).size(), 10u);
 }
 
 BOOST_AUTO_TEST_CASE(bottleneck_diagonal_cost) {
@@ -269,6 +276,11 @@ BOOST_AUTO_TEST_CASE(bottleneck_adjacent_weights) {
     b.insert(b.end(), 3, {-1. - i * std::numeric_limits<double>::epsilon(), 6.});
   b.emplace_back(0., 6.);
   check_bottleneck_counterexample(a, b, 1.);
+  // Keep exercising the threshold search even when the incremental
+  // matching finds the optimum immediately.
+  Persistence_graph g(a, b, 0.);
+  Graph_matching m(g);
+  BOOST_CHECK_EQUAL(bottleneck_detail::threshold_search(g, {0., 0.}, 0., g.max_dist_to_diagonal(), m), 1.);
 }
 
 BOOST_AUTO_TEST_CASE(bottleneck_tolerances) {
@@ -293,6 +305,91 @@ BOOST_AUTO_TEST_CASE(bottleneck_tolerances) {
     BOOST_CHECK_THROW(bottleneck_distance(a, b, invalid), std::invalid_argument);
     BOOST_CHECK_THROW(bottleneck_distance(a, b, 0., invalid), std::invalid_argument);
   }
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_incremental) {
+  using Diagram = std::vector<std::pair<double, double>>;
+  // The nearest-neighbor lower bound is 1, but two points compete for the same partner.
+  check_bottleneck_counterexample({{0, 10}, {.5, 10.5}, {3, 13}}, {{0, 10}, {2, 12}, {3, 13}}, 1.5);
+  // Matching (0, 8) to the nearer (2, 6) leaves (3, 10) uncovered at radius 3.
+  check_bottleneck_counterexample({{0, 8}}, {{2, 6}, {3, 10}}, 3.);
+  // Nested intervals, unequal cardinalities and simultaneous deletions.
+  check_bottleneck_counterexample({{0, 1}, {0, 10}, {0, 3}}, {{0, 2}, {0, 11}}, 1.);
+  check_bottleneck_counterexample({{0, 16}, {2, 14}}, {{1, 15}, {7, 8}}, 6.);
+  // Multiplicity exceeds the small neighborhood cache.
+  Diagram a(40, {0, 10}), b(39, {0, 10});
+  a.emplace_back(3, 13);
+  b.insert(b.end(), 2, {3, 13});
+  check_bottleneck_counterexample(a, b, 3.);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_partial_matching) {
+  // At radius 3 the existing pair costs 2. The other U point cannot
+  // be deleted, but it can take the partner and displace the first U.
+  using Diagram = std::vector<std::pair<double, double>>;
+  Diagram a = {{2., 6.}, {3., 10.}}, b = {{0., 8.}};
+  Persistence_graph g(a, b, 0.);
+  Graph_matching m(g, 3., {{0, 0}});
+  BOOST_CHECK(!m.perfect());
+  m.match_exposed();
+  while (m.multi_augment()) {}
+  BOOST_REQUIRE(m.perfect());
+  BOOST_CHECK_EQUAL(m.cost(), 3.);
+  for (double e : {.125, .5, 1.5}) {
+    BOOST_CHECK_LE(std::abs(bottleneck_distance(a, b, e) - 3.), e / 2.);
+    BOOST_CHECK_LE(std::abs(bottleneck_distance(b, a, e) - 3.), e / 2.);
+  }
+}
+
+namespace {
+using Diagram = std::vector<std::pair<double, double>>;
+
+// Enumerate all partial bijections of small finite diagrams, independently
+// of the graph representation, spatial searches and augmenting paths.
+double brute_force(const Diagram& a, const Diagram& b, std::size_t i = 0, unsigned used = 0) {
+  auto deletion = [](const auto& p) { return (p.second - p.first) / 2.; };
+  if (i == a.size()) {
+    double cost = 0.;
+    for (std::size_t j = 0; j < b.size(); ++j)
+      if (!(used & (1u << j))) cost = (std::max)(cost, deletion(b[j]));
+    return cost;
+  }
+  double best = (std::max)(deletion(a[i]), brute_force(a, b, i + 1, used));
+  for (std::size_t j = 0; j < b.size(); ++j) {
+    if (used & (1u << j)) continue;
+    double edge = (std::max)(std::abs(a[i].first - b[j].first), std::abs(a[i].second - b[j].second));
+    best = (std::min)(best, (std::max)(edge, brute_force(a, b, i + 1, used | (1u << j))));
+  }
+  return best;
+}
+}  // namespace
+
+BOOST_AUTO_TEST_CASE(bottleneck_vs_brute_force) {
+  // All multisets of up to three intervals from this small grid.
+  Diagram grid{{0, 1}, {0, 4}, {1, 3}, {1, 5}, {2, 6}};
+  std::vector<Diagram> diagrams(1);
+  for (std::size_t i = 0; i < grid.size(); ++i) {
+    diagrams.push_back({grid[i]});
+    for (std::size_t j = i; j < grid.size(); ++j) {
+      diagrams.push_back({grid[i], grid[j]});
+      for (std::size_t k = j; k < grid.size(); ++k) diagrams.push_back({grid[i], grid[j], grid[k]});
+    }
+  }
+  for (const auto& a : diagrams)
+    for (const auto& b : diagrams) {
+      double d = brute_force(a, b);
+      BOOST_CHECK_EQUAL(bottleneck_distance(a, b, 0.), d);
+      for (double e : {0., 1.}) {
+        Persistence_graph g(a, b, e);
+        for (double delta : {0., 0.125}) {
+          // A small budget forces transfers both before and during augmentation.
+          for (unsigned budget : {1u, 2u, 512u}) {
+            double x = bottleneck_detail::compute(g, {e, delta}, budget);
+            BOOST_CHECK_LE(std::abs(x - d), e + delta * (std::min)(x, d));
+          }
+        }
+      }
+    }
 }
 
 BOOST_AUTO_TEST_CASE(global) {

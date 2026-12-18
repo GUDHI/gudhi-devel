@@ -15,6 +15,7 @@
 
 #include <vector>
 #include <numeric>
+#include <utility>
 #include <algorithm>
 
 namespace Gudhi {
@@ -29,6 +30,8 @@ class Graph_matching {
  public:
   /** \internal \brief Constructor constructing an empty matching. */
   explicit Graph_matching(Persistence_graph &g);
+  /** \internal \brief Extend real pairs at radius r to a partial matching of the padded graph. */
+  Graph_matching(Persistence_graph& g, double r, const std::vector<std::pair<int, int>>& pairs);
   /** \internal \brief Is the matching perfect ? */
   bool perfect() const;
   /** \internal \brief Largest edge weight in a perfect matching. */
@@ -59,6 +62,30 @@ class Graph_matching {
 inline Graph_matching::Graph_matching(Persistence_graph& g)
     : gp(&g), r(0.), v_to_u(g.size(), null_point_index()), unmatched_in_u(g.size()) {
   std::iota(unmatched_in_u.begin(), unmatched_in_u.end(), 0);
+}
+
+inline Graph_matching::Graph_matching(Persistence_graph& g, double radius,
+                                      const std::vector<std::pair<int, int>>& pairs)
+    : Graph_matching(g) {
+  r = radius;
+  // Each real pair frees two diagonal slots. Pair those for free.
+  for (auto [u, v] : pairs) {
+    int du = g.corresponding_point_in_u(v);
+    int dv = g.corresponding_point_in_v(u);
+    v_to_u[v] = u;
+    v_to_u[dv] = du;
+    unmatched_in_u[u] = unmatched_in_u[du] = null_point_index();
+  }
+  std::size_t remaining = 0;
+  for (int u : unmatched_in_u) {
+    if (u == null_point_index()) continue;
+    int v = g.corresponding_point_in_v(u);
+    if (g.distance(u, v) <= r)
+      v_to_u[v] = u;
+    else
+      unmatched_in_u[remaining++] = u;
+  }
+  unmatched_in_u.resize(remaining);
 }
 
 inline bool Graph_matching::perfect() const {

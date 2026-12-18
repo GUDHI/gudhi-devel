@@ -9,8 +9,13 @@ Definition
 
 .. include:: bottleneck_distance_sum.inc
 
-This implementation by François Godi is based on ideas from "Geometry Helps in Bottleneck Matching and Related Problems"
-:cite:`DBLP:journals/algorithmica/EfratIK01` and requires `CGAL <installation.html#cgal>`_ (`GPL v3 </licensing/>`_).
+The GUDHI implementation by François Godi requires
+`CGAL <installation.html#cgal>`_ (`GPL v3 </licensing/>`_).
+It processes points of both diagrams in decreasing order of persistence,
+adapting the augmenting path method of Derigs and Zimmermann
+:cite:`DerigsZimmermann1978`. If this search becomes costly, it continues
+from the current matching and bounds using geometric threshold tests
+:cite:`DBLP:journals/algorithmica/EfratIK01,Kerber:2017:GHC:3047249.3064175`.
 
 .. autofunction:: gudhi.bottleneck_distance
 

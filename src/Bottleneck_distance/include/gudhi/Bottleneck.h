@@ -15,10 +15,11 @@
 
 #include <gudhi/Graph_matching.h>
 #include <gudhi/Bottleneck/Tolerance.h>
+#include <gudhi/Bottleneck/Incremental_matching.h>
 
 #include <CGAL/version.h>  // for CGAL_VERSION_NR
 
-#include <vector>
+#include <cstdint>
 #include <algorithm>  // for max
 #include <limits>  // for numeric_limits
 
@@ -78,14 +79,25 @@ inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double
   return tolerance.estimate(lower, upper);
 }
 
-inline double compute(Persistence_graph& g, Tolerance tolerance) {
+// Count visited tree nodes and cache lookups to limit repeated searches
+// of large alternating components. The budget affects only performance.
+inline double compute(Persistence_graph& g, Tolerance tolerance, std::uint64_t budget_per_point = 512) {
   const double lower = g.bottleneck_alive();
   const double upper = g.max_dist_to_diagonal();
   // The graph puts the smaller finite diagram on the V side.
   if (g.on_the_v_diagonal(0) || upper <= lower) return (std::max)(lower, upper);
   if (upper <= tolerance.limit(lower)) return tolerance.estimate(lower, upper);
-  Graph_matching m(g);
-  return threshold_search(g, tolerance, lower, upper, m);
+  auto result = incremental_distance(g, tolerance, budget_per_point * g.size());
+  if (result.upper <= tolerance.limit(result.lower)) return tolerance.estimate(result.lower, result.upper);
+
+  // The incremental search reached its budget. Test the working radius
+  // first so we can reuse every pair, even in an approximate search.
+  Graph_matching m(g, result.radius, result.pairs);
+  m.match_exposed();
+  while (m.multi_augment()) {}
+  if (m.perfect()) return tolerance.estimate(result.lower, (std::max)(lower, m.cost()));
+  // Only a failed test proves the working radius is a lower bound.
+  return threshold_search(g, tolerance, result.radius, result.upper, m);
 }
 
 }  // namespace bottleneck_detail

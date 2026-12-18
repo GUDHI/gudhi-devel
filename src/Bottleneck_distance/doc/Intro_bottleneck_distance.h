@@ -31,10 +31,23 @@ namespace persistence_diagram {
  *
  * \image html perturb_pd.png On this picture, the red edges represent the matching. The bottleneck distance is the length of the longest edge.
  *
- * This implementation is based on ideas from "Geometry Helps in Bottleneck Matching and Related Problems"
- * \cite DBLP:journals/algorithmica/EfratIK01. Another relevant publication, although it was not used is
- * "Geometry Helps to Compare Persistence Diagrams" \cite Kerber:2017:GHC:3047249.3064175.
- * 
+ * \section bottleneckalgorithm Algorithm
+ *
+ * An interval can be matched to the diagonal at a cost of half its persistence.
+ * At a given radius only points with a higher deletion cost need a partner.
+ * We adapt the bottleneck augmenting paths of Derigs and Zimmermann
+ * \cite DerigsZimmermann1978 to process points of both diagrams in decreasing
+ * order of deletion cost. An alternating path can end at a free point or
+ * release a partner that is still optional. When a search fails, the cheapest
+ * edge leaving the alternating tree gives a lower bound, capped at the cost
+ * of deleting the current point.
+ *
+ * For large alternating trees it can be faster to find several paths at once.
+ * After a bounded amount of work we continue from the current matching and
+ * distance bounds with a geometric threshold search, using ideas from
+ * \cite DBLP:journals/algorithmica/EfratIK01 and \cite Kerber:2017:GHC:3047249.3064175.
+ * Neither algorithm stores the matrix of pairwise distances.
+ *
  * \section bottleneckdistanceprecision Distance computation
  *
  * Pass zero as the third argument for an exact computation with double-precision edge weights.
