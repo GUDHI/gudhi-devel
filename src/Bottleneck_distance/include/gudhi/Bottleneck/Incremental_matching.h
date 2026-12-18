@@ -34,18 +34,34 @@ inline bool nested(const std::vector<Vertex>& vertices, int begin, int end) {
   return true;
 }
 
-inline double nested_distance(const std::vector<Vertex>& vertices, int split) {
+template <typename Record>
+inline double nested_distance(const std::vector<Vertex>& vertices, int split, Record record) {
   // If the first i intervals on one side must be covered, at least i
   // partners must reach far enough left and at least i far enough right.
   // By nesting, the i-th partner satisfies both conditions. Pair equal
   // ranks, allowing deletion of both when cheaper. The first side is larger.
   const int count = static_cast<int>(vertices.size()) - split;
   double answer = count < split ? vertices[count].deletion : 0.;
+  if constexpr (records_pair<Record>) {
+    if (count < split) record(vertices[count].point.point_index, -1);
+  }
   for (int i = 0; i < count; ++i) {
     const auto& a = vertices[i];
     const auto& b = vertices[split + i];
     const double erase = (std::max)(a.deletion, b.deletion);
-    answer = (std::max)(answer, (std::min)(erase, a.point.distance(b.point)));
+    const double edge = a.point.distance(b.point);
+    const double cost = (std::min)(erase, edge);
+    if constexpr (records_pair<Record>) {
+      if (cost > answer) {
+        if (edge <= erase)
+          record(a.point.point_index, b.point.point_index);
+        else if (a.deletion >= b.deletion)
+          record(a.point.point_index, -1);
+        else
+          record(-1, b.point.point_index);
+      }
+    }
+    answer = (std::max)(answer, cost);
   }
   return answer;
 }
@@ -295,7 +311,9 @@ class Incremental_matching {
 
 // Both finite diagrams are nonempty and the largest deletion cost
 // exceeds the cost of matching the essential points.
-inline Matching_result incremental_distance(const Persistence_graph& g, Tolerance tolerance, std::uint64_t budget) {
+template <typename Record = Ignore_pair>
+inline Matching_result incremental_distance(const Persistence_graph& g, Tolerance tolerance, std::uint64_t budget,
+                                            Record record = {}) {
   const int n = g.size();
   std::vector<Vertex> vertices;
   vertices.reserve(n);
@@ -312,11 +330,29 @@ inline Matching_result incremental_distance(const Persistence_graph& g, Toleranc
   std::sort(vertices.begin(), vertices.begin() + split, earlier);
   std::sort(vertices.begin() + split, vertices.end(), earlier);
   if (nested(vertices, 0, split) && nested(vertices, split, n)) {
-    double d = (std::max)(g.bottleneck_alive(), nested_distance(vertices, split));
+    double d = (std::max)(g.bottleneck_alive(), nested_distance(vertices, split, record));
     return {d, d, d, {}};
   }
 
-  return Incremental_matching(vertices, split, g.bottleneck_alive(), tolerance, budget).run();
+  auto result = Incremental_matching(vertices, split, g.bottleneck_alive(), tolerance, budget).run();
+  if constexpr (records_pair<Record>) {
+    // At a budget stop the upper bound comes from deleting all remaining
+    // unmatched points. Keep its longest edge in case no better matching
+    // is found. A lower bound alone need not identify a matched edge.
+    for (int u = 0; u < n; ++u) {
+      const auto& a = vertices[u];
+      int v = a.mate;
+      if (v < 0 && a.deletion == result.upper) {
+        record(u < split ? a.point.point_index : -1, u < split ? -1 : a.point.point_index);
+        break;
+      }
+      if (u < split && v >= 0 && a.point.distance(vertices[v].point) == result.upper) {
+        record(a.point.point_index, vertices[v].point.point_index);
+        break;
+      }
+    }
+  }
+  return result;
 }
 
 }  // namespace bottleneck_detail

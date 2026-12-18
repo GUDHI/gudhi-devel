@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 
 #include <gudhi/Bottleneck.h>
@@ -362,7 +363,48 @@ double brute_force(const Diagram& a, const Diagram& b, std::size_t i = 0, unsign
   }
   return best;
 }
+
+// An edge of the right length might not belong to any optimal matching.
+// Fix the reported edge, remove its endpoints and match the rest independently.
+void check_pair(Diagram a, Diagram b, double expected, const std::pair<double, std::optional<std::pair<int, int>>>& r) {
+  BOOST_CHECK_EQUAL(r.first, expected);
+  BOOST_REQUIRE_EQUAL(r.second.has_value(), expected > 0. && std::isfinite(expected));
+  if (!r.second) return;
+  auto [i, j] = *r.second;
+  BOOST_REQUIRE(i >= -1 && i < static_cast<int>(a.size()));
+  BOOST_REQUIRE(j >= -1 && j < static_cast<int>(b.size()));
+  BOOST_REQUIRE(i != -1 || j != -1);
+  double cost;
+  if (i == -1)
+    cost = (b[j].second - b[j].first) / 2.;
+  else if (j == -1)
+    cost = (a[i].second - a[i].first) / 2.;
+  else
+    cost = (std::max)(std::abs(a[i].first - b[j].first), std::abs(a[i].second - b[j].second));
+  BOOST_CHECK_EQUAL(cost, expected);
+  if (i != -1) a.erase(a.begin() + i);
+  if (j != -1) b.erase(b.begin() + j);
+  BOOST_CHECK_LE(brute_force(a, b), expected);
+}
 }  // namespace
+
+BOOST_AUTO_TEST_CASE(bottleneck_pair) {
+  auto check = [](const Diagram& a, const Diagram& b, double d, int i, int j) {
+    auto [distance, pair] = bottleneck_distance_with_pair(a, b);
+    BOOST_CHECK_EQUAL(distance, d);
+    BOOST_REQUIRE(pair);
+    BOOST_CHECK_EQUAL(pair->first, i);
+    BOOST_CHECK_EQUAL(pair->second, j);
+  };
+  // Preserve row numbers through filtering, reordering and swapping the sides.
+  check({{1, 1}, {0, 10}}, {{5, 6}, {2, 2}, {1, 10}}, 1., 1, 2);
+  check({{0, 2}, {0, 3}}, {{0, 4}, {2, 5}}, 1.5, -1, 1);
+  check({{1, 1}, {0, 4}}, {}, 2., 1, -1);
+  const double inf = std::numeric_limits<double>::infinity();
+  check({{1, 1}, {7, inf}, {0, inf}}, {{0, 1}, {1, inf}, {4, inf}}, 3., 1, 2);
+  check({{-inf, 7}, {-inf, 0}}, {{-inf, 1}, {-inf, 4}}, 3., 0, 1);
+  check_pair({{0, inf}}, {}, inf, bottleneck_distance_with_pair(Diagram{{0, inf}}, Diagram{}));
+}
 
 BOOST_AUTO_TEST_CASE(bottleneck_vs_brute_force) {
   // All multisets of up to three intervals from this small grid.
@@ -379,6 +421,9 @@ BOOST_AUTO_TEST_CASE(bottleneck_vs_brute_force) {
     for (const auto& b : diagrams) {
       double d = brute_force(a, b);
       BOOST_CHECK_EQUAL(bottleneck_distance(a, b, 0.), d);
+      check_pair(a, b, d, bottleneck_distance_with_pair(a, b));
+      for (unsigned budget : {0u, 1u, 2u})
+        check_pair(a, b, d, bottleneck_detail::compute_with_pair(a, b, budget));
       for (double e : {0., 1.}) {
         Persistence_graph g(a, b, e);
         for (double delta : {0., 0.125}) {

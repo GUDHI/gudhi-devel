@@ -20,6 +20,8 @@
 #include <CGAL/version.h>  // for CGAL_VERSION_NR
 
 #include <cstdint>
+#include <optional>
+#include <utility>
 #include <algorithm>  // for max
 #include <limits>  // for numeric_limits
 
@@ -38,7 +40,9 @@ namespace bottleneck_detail {
 
 // The upper endpoint is feasible. The lower endpoint is a bound and
 // may itself be feasible. Keep a partial matching for larger radii.
-inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double lower, double upper, Graph_matching& m) {
+template <typename Record = Ignore_pair>
+inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double lower, double upper, Graph_matching& m,
+                               Record record = {}) {
   const double alpha = std::pow(g.size(), 1. / 5.);
   Graph_matching saved(m);
   unsigned probe_delay = 1;
@@ -59,7 +63,10 @@ inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double
     if (m.perfect()) {
       // In particular, a relative search must reach zero when D = 0.
       // The matching can certify this long before step reaches zero.
-      upper = tolerance.exact_search() || tolerance.relative() ? (std::max)(g.bottleneck_alive(), m.cost()) : step;
+      // Keep the longest edge of this feasible matching before restoring the old one.
+      upper = tolerance.exact_search() || tolerance.relative()
+                  ? (std::max)(g.bottleneck_alive(), m.cost(record))
+                  : step;
       m = saved;
     } else {
       if (probe || step == lower)
@@ -81,13 +88,17 @@ inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double
 
 // Count visited tree nodes and cache lookups to limit repeated searches
 // of large alternating components. The budget affects only performance.
-inline double compute(Persistence_graph& g, Tolerance tolerance, std::uint64_t budget_per_point = 512) {
+inline constexpr std::uint64_t default_budget_per_point = 512;
+
+template <typename Record = Ignore_pair>
+inline double compute(Persistence_graph& g, Tolerance tolerance,
+                      std::uint64_t budget_per_point = default_budget_per_point, Record record = {}) {
   const double lower = g.bottleneck_alive();
   const double upper = g.max_dist_to_diagonal();
   // The graph puts the smaller finite diagram on the V side.
   if (g.on_the_v_diagonal(0) || upper <= lower) return (std::max)(lower, upper);
   if (upper <= tolerance.limit(lower)) return tolerance.estimate(lower, upper);
-  auto result = incremental_distance(g, tolerance, budget_per_point * g.size());
+  auto result = incremental_distance(g, tolerance, budget_per_point * g.size(), record);
   if (result.upper <= tolerance.limit(result.lower)) return tolerance.estimate(result.lower, result.upper);
 
   // The incremental search reached its budget. Test the working radius
@@ -95,9 +106,36 @@ inline double compute(Persistence_graph& g, Tolerance tolerance, std::uint64_t b
   Graph_matching m(g, result.radius, result.pairs);
   m.match_exposed();
   while (m.multi_augment()) {}
-  if (m.perfect()) return tolerance.estimate(result.lower, (std::max)(lower, m.cost()));
+  if (m.perfect()) return tolerance.estimate(result.lower, (std::max)(lower, m.cost(record)));
   // Only a failed test proves the working radius is a lower bound.
-  return threshold_search(g, tolerance, result.radius, result.upper, m);
+  return threshold_search(g, tolerance, result.radius, result.upper, m, record);
+}
+
+template <typename Persistence_diagram1, typename Persistence_diagram2>
+std::pair<double, std::optional<std::pair<int, int>>> compute_with_pair(
+    const Persistence_diagram1& diag1, const Persistence_diagram2& diag2,
+    std::uint64_t budget_per_point = default_budget_per_point) {
+  Input_indices indices;
+  Persistence_graph g(diag1, diag2, 0., &indices);
+  std::pair<int, int> edge;
+  double d = compute(g, {0., 0.}, budget_per_point, [&](int u, int v) { edge = {u, v}; });
+  if (d == 0. || !std::isfinite(d)) return {d, std::nullopt};
+  if (d == g.bottleneck_alive()) return {d, indices.essential};
+
+  // When one side is empty the scalar search returns the maximum
+  // deletion cost immediately. The graph puts the nonempty side in U.
+  if (g.on_the_v_diagonal(0)) {
+    for (int u = 0; u < g.size(); ++u)
+      if (g.get_u_point(u).distance_to_diagonal() == d) {
+        edge = {u, -1};
+        break;
+      }
+  }
+  // The graph swaps the finite diagrams independently of the essential points.
+  if (indices.swapped) std::swap(edge.first, edge.second);
+  if (edge.first != -1) edge.first = indices.first[edge.first];
+  if (edge.second != -1) edge.second = indices.second[edge.second];
+  return {d, edge};
 }
 
 }  // namespace bottleneck_detail
@@ -146,6 +184,24 @@ template <typename Persistence_diagram1, typename Persistence_diagram2>
 double bottleneck_distance(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2,
                            double e = (std::numeric_limits<double>::min)()) {
   return bottleneck_distance(diag1, diag2, e, 0.);
+}
+
+/** \brief Compute the exact bottleneck distance and one longest edge of an optimal matching.
+ *
+ * \tparam Persistence_diagram1,Persistence_diagram2 Models of \c PersistenceDiagram.
+ * \param[in] diag1 The first diagram.
+ * \param[in] diag2 The second diagram.
+ * \return The distance and an optional pair of zero-based indices into the original diagrams,
+ * in iteration order. An index of -1 denotes the diagonal. For zero or infinite distance the
+ * optional is empty. If several pairs qualify, any one may be returned.
+ * \throws std::length_error if an input index does not fit in an \c int.
+ *
+ * \ingroup bottleneck_distance
+ */
+template <typename Persistence_diagram1, typename Persistence_diagram2>
+std::pair<double, std::optional<std::pair<int, int>>> bottleneck_distance_with_pair(
+    const Persistence_diagram1& diag1, const Persistence_diagram2& diag2) {
+  return bottleneck_detail::compute_with_pair(diag1, diag2);
 }
 
 }  // namespace persistence_diagram

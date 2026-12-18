@@ -17,7 +17,10 @@
 #include <tbb/parallel_sort.h>
 #endif
 
+#include <stdexcept>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 #include <algorithm>
 #include <limits>  // for numeric_limits
@@ -27,6 +30,24 @@ namespace Gudhi {
 
 namespace persistence_diagram {
 
+namespace bottleneck_detail {
+
+// Only the exact distance with a pair needs to retain original row numbers.
+struct Input_indices {
+  std::vector<int> first, second;
+  bool swapped = false;
+  std::pair<int, int> essential;
+};
+
+// Use a compile-time choice throughout the scalar path, including the
+// inner loops that compute the maximum cost of a matching.
+struct Ignore_pair {};
+
+template <typename T>
+inline constexpr bool records_pair = !std::is_same_v<T, Ignore_pair>;
+
+}  // namespace bottleneck_detail
+
 /** \internal \brief Structure representing a Euclidean bipartite graph containing
  *  the points from the two persistence diagrams (including the projections).
  *
@@ -35,8 +56,10 @@ namespace persistence_diagram {
 class Persistence_graph {
 public:
   /** \internal \brief Constructor taking 2 PersistenceDiagrams (concept) as parameters. */
-  template<typename Persistence_diagram1, typename Persistence_diagram2>
-  Persistence_graph(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2, double e);
+  template <typename Persistence_diagram1, typename Persistence_diagram2,
+            typename Indices = bottleneck_detail::Ignore_pair>
+  Persistence_graph(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2, double e,
+                    Indices indices = {});
   /** \internal \brief Is the given point from U the projection of a point in V ? */
   bool on_the_u_diagonal(int u_point_index) const;
   /** \internal \brief Is the given point from V the projection of a point in U ? */
@@ -66,21 +89,31 @@ private:
   double b_alive;
 };
 
-template<typename Persistence_diagram1, typename Persistence_diagram2>
-Persistence_graph::Persistence_graph(const Persistence_diagram1 &diag1,
-                                     const Persistence_diagram2 &diag2, double e)
-  : u(), v(), b_alive(0.) {
-  std::vector<double> u_alive;
-  std::vector<double> v_alive;
-  std::vector<double> u_nalive;
-  std::vector<double> v_nalive;
+template <typename Persistence_diagram1, typename Persistence_diagram2, typename Indices>
+Persistence_graph::Persistence_graph(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2,
+                                     double e, Indices indices)
+    : b_alive(0.) {
+  constexpr bool indexed = bottleneck_detail::records_pair<Indices>;
+  using Coordinate = std::conditional_t<indexed, std::pair<double, int>, double>;
+  std::vector<Coordinate> u_alive, v_alive, u_nalive, v_nalive;
   int u_inf = 0;
   int v_inf = 0;
   double inf = std::numeric_limits<double>::infinity();
   double neginf = -inf;
 
   auto insert_points = [&](const auto& diagram, auto& points, auto& alive, auto& nalive, int& infinite) {
+    int index = -1;
+    auto coordinate = [&](double x) {
+      if constexpr (indexed)
+        return std::pair{x, index};
+      else
+        return x;
+    };
     for (const auto& point : diagram) {
+      if constexpr (indexed) {
+        if (index == (std::numeric_limits<int>::max)()) throw std::length_error("Diagram index does not fit in int");
+        ++index;
+      }
       // The input coordinates need only be convertible to double. In
       // particular, subtracting them in their own type can overflow.
       double birth = std::get<0>(point);
@@ -90,17 +123,24 @@ Persistence_graph::Persistence_graph(const Persistence_diagram1 &diag1,
       if (birth == neginf && death == inf)
         ++infinite;
       else if (birth == neginf)
-        nalive.push_back(death);
+        nalive.push_back(coordinate(death));
       else if (death == inf)
-        alive.push_back(birth);
-      else if (force_to_double(death - birth) > e)
+        alive.push_back(coordinate(birth));
+      else if (force_to_double(death - birth) > e) {
+        if constexpr (indexed) {
+          auto& rows = &points == &u ? indices->first : indices->second;
+          rows.push_back(index);
+        }
         points.emplace_back(birth, death, static_cast<int>(points.size()));
+      }
     }
   };
   insert_points(diag1, u, u_alive, u_nalive, u_inf);
   insert_points(diag2, v, v_alive, v_nalive, v_inf);
-  if (u.size() < v.size())
+  if (u.size() < v.size()) {
     swap(u, v);
+    if constexpr (indexed) indices->swapped = true;
+  }
 
   if (u_alive.size() != v_alive.size() || u_nalive.size() != v_nalive.size() || u_inf != v_inf) {
     b_alive = std::numeric_limits<double>::infinity();
@@ -109,10 +149,19 @@ Persistence_graph::Persistence_graph(const Persistence_diagram1 &diag1,
     std::sort(v_alive.begin(), v_alive.end());
     std::sort(u_nalive.begin(), u_nalive.end());
     std::sort(v_nalive.begin(), v_nalive.end());
-    for (auto it_u = u_alive.cbegin(), it_v = v_alive.cbegin(); it_u != u_alive.cend(); ++it_u, ++it_v)
-      b_alive = (std::max)(b_alive, force_to_double(std::fabs(*it_u - *it_v)));
-    for (auto it_u = u_nalive.cbegin(), it_v = v_nalive.cbegin(); it_u != u_nalive.cend(); ++it_u, ++it_v)
-      b_alive = (std::max)(b_alive, force_to_double(std::fabs(*it_u - *it_v)));
+    auto match = [&](const Coordinate& a, const Coordinate& b) {
+      if constexpr (indexed) {
+        double d = force_to_double(std::fabs(a.first - b.first));
+        if (d > b_alive) {
+          b_alive = d;
+          indices->essential = {a.second, b.second};
+        }
+      } else {
+        b_alive = (std::max)(b_alive, force_to_double(std::fabs(a - b)));
+      }
+    };
+    for (auto a = u_alive.cbegin(), b = v_alive.cbegin(); a != u_alive.cend(); ++a, ++b) match(*a, *b);
+    for (auto a = u_nalive.cbegin(), b = v_nalive.cbegin(); a != u_nalive.cend(); ++a, ++b) match(*a, *b);
   }
 }
 

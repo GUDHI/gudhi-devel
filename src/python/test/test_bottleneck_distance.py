@@ -154,3 +154,31 @@ def test_native_bottleneck_tolerances():
             distance(a, b, delta=invalid)
         with pytest.raises(ValueError):
             distance(a, b, e=invalid)
+
+
+def test_native_bottleneck_pair():
+    import math
+    import sys
+
+    import numpy as np
+
+    distance = gudhi.bottleneck_distance
+    a = np.array([[0., 10.], [1., 1.]])[::-1]
+    b = [(5., 6.), (2., 2.), (1., 10.)]
+    assert distance(a, b, return_pair=True) == (1., (1, 2))
+    assert distance(a.astype(np.float32), np.asarray(b, dtype=">f8"), return_pair=True) == (1., (1, 2))
+    assert distance(b, a, 0, delta=0, return_pair=True) == (1., (2, 1))
+    assert distance(a, [], return_pair=True) == (5., (1, -1))
+    assert distance([], a, return_pair=True) == (5., (-1, 1))
+    assert distance([], [], return_pair=True) == (0., None)
+    assert distance(a, a, return_pair=True) == (0., None)
+    assert distance(a, [(2., math.inf)], return_pair=True) == (math.inf, None)
+    assert distance([(0., sys.float_info.min)], [], return_pair=True) == (sys.float_info.min / 2, (0, -1))
+
+    # Tied edges may give different answers in the two directions.
+    d, pair = distance([(0., 2.)], [(1., 3.)], return_pair=True)
+    assert d == 1.
+    assert pair in [(0, 0), (0, -1), (-1, 0)]
+    for kwargs in ({"e": 0.1}, {"delta": 0.1}, {"e": 0., "delta": 0.1}, {"e": sys.float_info.min}):
+        with pytest.raises(ValueError):
+            distance(a, b, return_pair=True, **kwargs)

@@ -87,3 +87,28 @@ to choose an absolute error for each pair. The call
 ``gudhi.bottleneck_distance(diag1, diag2, e=1e-5, delta=0.01)`` adds an
 absolute allowance of ``1e-5`` even near zero. Reversing the arguments
 may give different approximations within the stated bounds.
+
+
+A pair realizing the distance
+-----------------------------
+
+With ``return_pair=True``, the function computes the exact distance and
+returns one longest edge of an optimal matching. The two indices refer
+to the original diagrams. An index of -1 denotes the diagonal.
+
+.. testcode::
+
+    import gudhi
+
+    a = [(0., 2.), (0., 3.)]
+    b = [(0., 4.), (2., 5.)]
+    distance, pair = gudhi.bottleneck_distance(a, b, return_pair=True)
+    print(distance, pair)
+
+.. testoutput::
+
+    1.5 (-1, 1)
+
+Here the interval ``b[1]`` is matched to the diagonal. The pair is
+``None`` for zero or infinite distance. If several pairs qualify, any
+one may be returned. Supplying a nonzero tolerance raises ``ValueError``.

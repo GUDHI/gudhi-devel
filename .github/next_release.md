@@ -14,6 +14,7 @@ Below is a list of changes:
      - Fix rounding errors that could make the native distance asymmetric and account for filtering in the additive error bound.
      - Speed up matching and avoid quadratic storage for exact computations.
      - Add an optional relative tolerance `delta`, which can be combined with the absolute tolerance `e`.
+     - Return a pair realizing the exact distance with `bottleneck_distance_with_pair` in C++ or `return_pair=True` in Python.
 
 - Simplex tree [`[Python`](https://gudhi.inria.fr/python/latest/simplex_tree_ref.html)
      - `expansion_with_blocker` is deprecated. Please consider using `expansion_with_blockers`.

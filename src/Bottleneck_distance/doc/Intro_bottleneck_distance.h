@@ -85,6 +85,23 @@ int main() {
  *
  * \image html bottleneck_distance_example.png The point (0, 13) is at distance 6.5 from the diagonal and more specifically from the point (6.5, 6.5)
  *
+ * \section bottleneckpair A pair realizing the distance
+ *
+ * To obtain one longest edge of an optimal matching, use
+ * \c bottleneck_distance_with_pair. It computes the exact distance.
+ *
+ * \code{.cpp}
+ * auto [distance, pair] = Gudhi::persistence_diagram::bottleneck_distance_with_pair(diag1, diag2);
+ * if (pair) {
+ *   auto [i, j] = *pair;
+ *   // In the example above, i == -1 and j == 0.
+ * }
+ * \endcode
+ *
+ * The indices count from zero in the original diagrams. An index of -1
+ * denotes the diagonal. The optional pair is empty for zero or infinite
+ * distance. If several pairs qualify, the choice may depend on input order.
+ *
  * \section bottleneckbasicexample Basic example
  *
  * This other example computes the bottleneck distance from 2 persistence diagrams:

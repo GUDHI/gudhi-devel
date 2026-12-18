@@ -35,7 +35,8 @@ class Graph_matching {
   /** \internal \brief Is the matching perfect ? */
   bool perfect() const;
   /** \internal \brief Largest edge weight in a perfect matching. */
-  double cost() const;
+  template <typename Record = bottleneck_detail::Ignore_pair>
+  double cost(Record record = {}) const;
   /** \internal \brief Greedily match exposed vertices after increasing the radius. */
   void match_exposed();
   /** \internal \brief Augment along shortest paths. May stop early if a perfect matching is impossible. */
@@ -92,10 +93,17 @@ inline bool Graph_matching::perfect() const {
   return unmatched_in_u.empty();
 }
 
-inline double Graph_matching::cost() const {
+template <typename Record>
+inline double Graph_matching::cost(Record record) const {
   double result = 0.;
-  for (int v = 0; v < gp->size(); ++v)
-    result = (std::max)(result, gp->distance(v_to_u[v], v));
+  for (int v = 0; v < gp->size(); ++v) {
+    int u = v_to_u[v];
+    double d = gp->distance(u, v);
+    if constexpr (bottleneck_detail::records_pair<Record>) {
+      if (d > result) record(gp->on_the_u_diagonal(u) ? -1 : u, gp->on_the_v_diagonal(v) ? -1 : v);
+    }
+    result = (std::max)(result, d);
+  }
   return result;
 }
 

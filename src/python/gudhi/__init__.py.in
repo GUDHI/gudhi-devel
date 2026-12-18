@@ -73,6 +73,9 @@ try:
     __all__ += [
         'bottleneck_distance',
     ]
+
+    # Keep gudhi.hera available after import gudhi. It used to be imported by bottleneck.
+    from . import hera
 except ImportError:
     pass
 
