@@ -353,6 +353,7 @@ class Nested_array_filtration {
   }
 
   friend char *serialize_value_to_char_buffer(const Nested_array_filtration &value, char *start) {
+    using Gudhi::serialize_value_to_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     char *curr = start;
     curr = serialize_value_to_char_buffer(value.numberOfParameters_, curr);
     curr = serialize_value_to_char_buffer(value.generators_, curr);
@@ -360,6 +361,7 @@ class Nested_array_filtration {
   }
 
   friend const char *deserialize_value_from_char_buffer(Nested_array_filtration &value, const char *start) {
+    using Gudhi::deserialize_value_from_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     const char *curr = start;
     curr = deserialize_value_from_char_buffer(value.numberOfParameters_, curr);
     curr = deserialize_value_from_char_buffer(value.generators_, curr);
@@ -367,6 +369,7 @@ class Nested_array_filtration {
   }
 
   friend std::size_t get_serialization_size_of(const Nested_array_filtration &value) {
+    using Gudhi::get_serialization_size_of;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     std::size_t size = get_serialization_size_of(value.numberOfParameters_);
     size += get_serialization_size_of(value.generators_);
     return size;

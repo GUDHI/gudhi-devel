@@ -436,6 +436,7 @@ class Degree_bifiltration {
   }
 
   friend char *serialize_value_to_char_buffer(const Degree_bifiltration &value, char *start) {
+    using Gudhi::serialize_value_to_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     char *curr = start;
     curr = serialize_value_to_char_buffer(value.generators_, curr);
     curr = serialize_value_to_char_buffer(value.shift_, curr);
@@ -444,6 +445,7 @@ class Degree_bifiltration {
   }
 
   friend const char *deserialize_value_from_char_buffer(Degree_bifiltration &value, const char *start) {
+    using Gudhi::deserialize_value_from_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     const char *curr = start;
     curr = deserialize_value_from_char_buffer(value.generators_, curr);
     curr = deserialize_value_from_char_buffer(value.shift_, curr);
@@ -452,6 +454,7 @@ class Degree_bifiltration {
   }
 
   friend std::size_t get_serialization_size_of(const Degree_bifiltration &value) {
+    using Gudhi::get_serialization_size_of;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     std::size_t size = get_serialization_size_of(value.generators_);
     size += get_serialization_size_of(value.shift_);
     size += get_serialization_size_of(value.step_);

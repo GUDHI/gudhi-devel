@@ -341,6 +341,7 @@ class Flat_array_filtration {
   }
 
   friend char *serialize_value_to_char_buffer(const Flat_array_filtration &value, char *start) {
+    using Gudhi::serialize_value_to_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     char *curr = start;
     curr = serialize_value_to_char_buffer(value.num_generators(), curr);
     curr = serialize_value_to_char_buffer(value.num_parameters(), curr);
@@ -349,6 +350,7 @@ class Flat_array_filtration {
   }
 
   friend const char *deserialize_value_from_char_buffer(Flat_array_filtration &value, const char *start) {
+    using Gudhi::deserialize_value_from_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     const char *curr = start;
     size_type numParam, numGen;
     curr = deserialize_value_from_char_buffer(numGen, curr);
@@ -359,6 +361,7 @@ class Flat_array_filtration {
   }
 
   friend std::size_t get_serialization_size_of(const Flat_array_filtration &value) {
+    using Gudhi::get_serialization_size_of;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     std::size_t size = sizeof(size_type) * 2;
     size += get_serialization_size_of(value.generators_);
     return size;

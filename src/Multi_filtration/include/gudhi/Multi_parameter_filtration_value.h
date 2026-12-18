@@ -2326,6 +2326,7 @@ class Multi_parameter_filtration_value {
    * @return End position of the serialization in the buffer.
    */
   friend char *serialize_value_to_char_buffer(const Multi_parameter_filtration_value &value, char *start) {
+    using Gudhi::serialize_value_to_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     return serialize_value_to_char_buffer(value.generators_, start);
   }
 
@@ -2337,6 +2338,7 @@ class Multi_parameter_filtration_value {
    * @return End position of the serialization in the buffer.
    */
   friend const char *deserialize_value_from_char_buffer(Multi_parameter_filtration_value &value, const char *start) {
+    using Gudhi::deserialize_value_from_char_buffer;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     const char *end = deserialize_value_from_char_buffer(value.generators_, start);
     if constexpr (Ensure1Criticality) {
       if (value.generators_.num_generators() != 1)
@@ -2349,6 +2351,7 @@ class Multi_parameter_filtration_value {
    * @brief Returns the serialization size of the given filtration value.
    */
   friend std::size_t get_serialization_size_of(const Multi_parameter_filtration_value &value) {
+    using Gudhi::get_serialization_size_of;  // For Windows, to avoid /Zc:hiddenFriend compilation flag
     return get_serialization_size_of(value.generators_);
   }
 
