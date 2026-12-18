@@ -1,4 +1,10 @@
-version: 2.0
+version: 2.1
+
+parameters:
+  sphinx_check_links:
+    type: boolean
+    default: false
+
 jobs:
   ### With all third parties
 
@@ -87,11 +93,37 @@ jobs:
             cd python
             make -j 2 sphinx
             cp -R sphinx /tmp/sphinx
+      - persist_to_workspace:
+          root: . # base path (relative to working_directory)
+          paths:
+            - build
       - store_artifacts:
           path: /tmp/sphinx
           destination: sphinx
+      - save_cache:
+          key: scikit_learn_data
+          paths:
+            - ~/scikit_learn_data
+
+  python_coverage:
+    docker:
+      - image: ghcr.io/gudhi/gudhi-deploy/ci_for_gudhi:2026.09.03
+    steps:
+      - restore_cache:
+          keys:
+            - scikit_learn_data
+      - checkout
       - run:
-          name: Test python module and generate coverage report. Finaly test python examples
+          name: Checkout submodules
+          command: |
+            git submodule sync
+            git submodule update --init
+      - attach_workspace:
+          at: . # workspace is restored here. cf. python job - persist_to_workspace
+      - run:
+          name: Test python module and generate coverage report
+          # pytest + cov-report for UT
+          # "ctest -E test_" to skip UT and test the examples
           command: |
             cd build/version/python
             python -B -m pytest test/*.py --cov-report html --cov=gudhi
@@ -100,6 +132,40 @@ jobs:
       - store_artifacts:
           path: /tmp/htmlcov
           destination: htmlcov
+      - save_cache:
+          key: scikit_learn_data
+          paths:
+            - ~/scikit_learn_data
+
+  python_sphinx_check:
+    docker:
+      - image: ghcr.io/gudhi/gudhi-deploy/ci_for_gudhi:2026.09.03
+    resource_class: large # Delaunay complex requires about 5 Gb of RAM to compile
+    steps:
+      - restore_cache:
+          keys:
+            - scikit_learn_data
+      - checkout
+      - run:
+          name: Checkout submodules
+          command: |
+            git submodule sync
+            git submodule update --init
+      - run:
+          name: Check links from python documentation
+          command: |
+            mkdir build
+            cd build
+            cmake -DWITH_GUDHI_THIRD_PARTY=OFF -DUSER_VERSION_DIR=version ..
+            make user_version
+            cd version
+            cmake -DCMAKE_BUILD_TYPE=Release -DWITH_GUDHI_EXAMPLE=OFF -DWITH_GUDHI_UTILITIES=OFF -DWITH_GUDHI_PYTHON=ON -DWITH_GUDHI_REMOTE_TEST=ON .
+            cd python
+            make -j 2 sphinx_linkcheck
+            cp -R sphinx /tmp/sphinx
+      - store_artifacts:
+          path: /tmp/sphinx/output.json
+          destination: output.json
       - save_cache:
           key: scikit_learn_data
           paths:
@@ -345,6 +411,8 @@ jobs:
 workflows:
   version: 2
   build:
+    when:
+      not: << pipeline.parameters.sphinx_check_links >>
     jobs:
       - examples_without_cgal_eigen
       - tests_without_cgal_eigen
@@ -358,5 +426,12 @@ workflows:
       - tests
       - utils
       - python
+      - python_coverage:
+          requires:
+            - python
       - doxygen
       - bibliography
+  doc_check_links:
+    when: << pipeline.parameters.sphinx_check_links >>
+    jobs:
+      - python_sphinx_check
