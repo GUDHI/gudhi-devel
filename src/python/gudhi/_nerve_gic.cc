@@ -51,7 +51,7 @@ using NGI = Gudhi::cover_complex::Nerve_gic_interface;
 
 NB_MODULE(_nerve_gic_ext, m)
 {
-  m.attr("__license__") = "GPL v3";
+  m.attr("__license__") = "MIT";
 
   nb::class_<NGI>(m, "_Nerve_gic_interface")
       .def(nb::init<>())

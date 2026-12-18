@@ -17,9 +17,9 @@ add_test(NAME Persistence_representation_utilities_compute_number_of_dominant_in
 
 install(TARGETS compute_number_of_dominant_intervals DESTINATION bin)
 
-add_executable_with_targets(compute_bottleneck_distance compute_bottleneck_distance.cpp CGAL::CGAL Eigen3::Eigen TBB::tbb)
+add_executable_with_targets(compute_bottleneck_distance compute_bottleneck_distance.cpp Eigen3::Eigen TBB::tbb)
 
-if(TARGET CGAL::CGAL AND TARGET Eigen3::Eigen)
+if(TARGET Eigen3::Eigen)
   add_test(NAME Persistence_representation_utilities_compute_bottleneck_distance
       COMMAND $<TARGET_FILE:compute_bottleneck_distance>
       "-1"

@@ -48,7 +48,7 @@ auto _bottleneck(const Tensor_dgm& d1, const Tensor_dgm& d2, std::optional<doubl
 
 NB_MODULE(_bottleneck_ext, m)
 {
-  m.attr("__license__") = "GPL v3";
+  m.attr("__license__") = "MIT";
   m.def("_bottleneck_distance",
         &_bottleneck<false>,
         nb::arg("diagram_1"),

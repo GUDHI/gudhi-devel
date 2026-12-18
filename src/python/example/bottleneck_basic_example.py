@@ -10,9 +10,7 @@
       - YYYY/MM Author: Description of the modification
 """
 
-# Because of bottleneck_distance
-# Would be "BSD-3-Clause" if using "from gudhi.hera import bottleneck_distance"
-__license__ = "GPL v3"
+__license__ = "MIT"
 
 
 import numpy as np

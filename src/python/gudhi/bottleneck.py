@@ -7,7 +7,7 @@
 # Modification(s):
 #   - YYYY/MM Author: Description of the modification
 
-__license__ = "GPL v3"
+__license__ = "MIT"
 
 import numpy as np
 from numpy.typing import ArrayLike

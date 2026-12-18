@@ -142,7 +142,7 @@ You shall have something like:
     StrongWitnessComplex; CoverComplex; read_lower_triangular_matrix_from_csv_file;
     read_persistence_intervals_grouped_by_dimension; read_persistence_intervals_in_dimension;
     read_points_from_off_file; write_points_to_off_file; plot_persistence_barcode; plot_persistence_diagram;
-    plot_persistence_density
+    plot_persistence_density; bottleneck_distance
 
 Here, you can see that the modules that need CGAL are missing, because CGAL is not installed.
 `plot_persistence_* functions <https://gudhi.inria.fr/python/latest/persistence_graphical_tools_ref.html>`_
@@ -235,7 +235,6 @@ The following examples require CGAL:
 
     * :download:`alpha_complex_diagram_persistence_from_off_file_example.py <../example/alpha_complex_diagram_persistence_from_off_file_example.py>`
     * :download:`alpha_complex_from_points_example.py <../example/alpha_complex_from_points_example.py>`
-    * :download:`bottleneck_basic_example.py <../example/bottleneck_basic_example.py>`
     * :download:`tangential_complex_plain_homology_from_off_file_example.py <../example/tangential_complex_plain_homology_from_off_file_example.py>`
     * :download:`euclidean_strong_witness_complex_diagram_persistence_from_off_file_example.py <../example/euclidean_strong_witness_complex_diagram_persistence_from_off_file_example.py>`
     * :download:`euclidean_witness_complex_diagram_persistence_from_off_file_example.py <../example/euclidean_witness_complex_diagram_persistence_from_off_file_example.py>`

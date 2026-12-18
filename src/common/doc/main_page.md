@@ -283,8 +283,7 @@
     <td width="15%">
       <b>Author:</b> Mathieu Carri&egrave;re<br>
       <b>Introduced in:</b> GUDHI 2.1.0<br>
-      <b>License:</b> MIT [(GPL v3)](../../licensing/)<br>
-      <b>Requires:</b> \ref cgal
+      <b>License:</b> MIT<br>
     </td>
   </tr>
   <tr>
@@ -454,8 +453,7 @@
     <td width="15%">
       <b>Author:</b> Fran&ccedil;ois Godi<br>
       <b>Introduced in:</b> GUDHI 2.0.0<br>
-      <b>License:</b> MIT [(GPL v3)](../../licensing/)<br>
-      <b>Requires:</b> \ref cgal
+      <b>License:</b> MIT<br>
     </td>
   </tr>
   <tr>

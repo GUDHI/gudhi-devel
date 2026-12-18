@@ -9,9 +9,8 @@ Definition
 
 .. include:: bottleneck_distance_sum.inc
 
-The GUDHI implementation by François Godi requires
-`CGAL <installation.html#cgal>`_ (`GPL v3 </licensing/>`_).
-It processes points of both diagrams in decreasing order of persistence,
+The GUDHI implementation by François Godi processes points of both
+diagrams in decreasing order of persistence,
 adapting the augmenting path method of Derigs and Zimmermann
 :cite:`DerigsZimmermann1978`. If this search becomes costly, it continues
 from the current matching and bounds using geometric threshold tests

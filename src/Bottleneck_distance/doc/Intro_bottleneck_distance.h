@@ -46,7 +46,10 @@ namespace persistence_diagram {
  * After a bounded amount of work we continue from the current matching and
  * distance bounds with a geometric threshold search, using ideas from
  * \cite DBLP:journals/algorithmica/EfratIK01 and \cite Kerber:2017:GHC:3047249.3064175.
- * Neither algorithm stores the matrix of pairwise distances.
+ * Both searches use k-d trees and avoid storing the matrix of pairwise
+ * distances. The incremental search reuses a fixed tree for each diagram,
+ * temporarily marking visited points. The threshold search builds trees
+ * for subsets of points and removes each neighbor as it is found.
  *
  * \section bottleneckdistanceprecision Distance computation
  *

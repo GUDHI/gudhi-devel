@@ -6,10 +6,7 @@
    |      ../../doc/Nerve_GIC/gicvisu.jpg                           | simplicial complexes that provably contain topological information     |                                                             |
    |      :alt: Graph Induced Complex of a point cloud.             | about the input data. They can be computed with a cover of the data,   | :Since: GUDHI 2.3.0                                         |
    |      :figclass: align-center                                   | that comes e.g. from the preimages of a family of hypercubes covering  |                                                             |
-   |                                                                | the image of a continuous function defined on the data.                | :License: MIT (`GPL v3 </licensing/>`_)                     |
-   |                                                                |                                                                        |                                                             |
-   |                                                                |                                                                        | :Requires: `CGAL <installation.html#cgal>`_                 |
-   |                                                                |                                                                        |                                                             |
+   |                                                                | the image of a continuous function defined on the data.                | :License: MIT                                               |
    |                                                                |                                                                        |                                                             |
    +----------------------------------------------------------------+------------------------------------------------------------------------+-------------------------------------------------------------+
    | * :doc:`cover_complex_sklearn_user`                            | * :doc:`cover_complex_sklearn_isk_ref`                                 | :Requires: `Scikit-learn <installation.html#scikit-learn>`_ |
