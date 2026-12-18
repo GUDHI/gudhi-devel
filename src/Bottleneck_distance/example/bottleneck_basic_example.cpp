@@ -24,5 +24,8 @@ int main() {
 
   b = Gudhi::persistence_diagram::bottleneck_distance(v1, v2, 0.1);
 
-  std::clog << "Approx bottleneck distance = " << b << std::endl;
+  std::clog << "Approximation with absolute tolerance 0.1 = " << b << std::endl;
+
+  b = Gudhi::persistence_diagram::bottleneck_distance(v1, v2, 0., 0.01);
+  std::clog << "Approximation with relative tolerance 0.01 = " << b << std::endl;
 }

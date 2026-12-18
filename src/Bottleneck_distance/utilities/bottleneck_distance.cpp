@@ -10,6 +10,8 @@
 
 #include <gudhi/Bottleneck.h>
 #include <gudhi/reader_utils.h>
+#include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <vector>
 #include <utility>  // for pair
@@ -28,7 +30,12 @@ int main(int argc, char** argv) {
 
   double tolerance = std::numeric_limits<double>::min();
   if (argc == 4) {
-    tolerance = atof(argv[3]);
+    char* end;
+    tolerance = std::strtod(argv[3], &end);
+    if (end == argv[3] || *end != '\0' || !std::isfinite(tolerance) || tolerance < 0.) {
+      std::cerr << "The tolerance must be a finite nonnegative number.\n";
+      return 1;
+    }
   }
   double b = Gudhi::persistence_diagram::bottleneck_distance(diag1, diag2, tolerance);
   std::clog << "The distance between the diagrams is : " << b << ". The tolerance is : " << tolerance << std::endl;

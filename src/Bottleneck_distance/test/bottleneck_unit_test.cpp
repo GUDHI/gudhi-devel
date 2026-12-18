@@ -14,6 +14,10 @@
 #define BOOST_TEST_MODULE "bottleneck distance"
 #include <boost/test/unit_test.hpp>
 
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
 #include <gudhi/Bottleneck.h>
 #include <gudhi/Unitary_tests_utils.h>
 #include <gudhi/random.h>
@@ -265,6 +269,30 @@ BOOST_AUTO_TEST_CASE(bottleneck_adjacent_weights) {
     b.insert(b.end(), 3, {-1. - i * std::numeric_limits<double>::epsilon(), 6.});
   b.emplace_back(0., 6.);
   check_bottleneck_counterexample(a, b, 1.);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_tolerances) {
+  using Diagram = std::vector<std::pair<double, double>>;
+  Diagram a{{0., 16.}, {0., 16.}, {2., 18.}};
+  Diagram b{{2., 18.}, {2., 18.}, {0., 16.}};
+  // Every point has a neighbor at zero, but the multiplicities differ.
+  BOOST_CHECK_EQUAL(bottleneck_distance(a, b, 0., 0.), 2.);
+  BOOST_CHECK_EQUAL(bottleneck_distance(a, a, 0., 0.1), 0.);
+  for (double e : {0., 0.25})
+    for (double delta : {0., 0.01, 0.5}) {
+      double x = bottleneck_distance(a, b, e, delta);
+      double y = bottleneck_distance(b, a, e, delta);
+      BOOST_CHECK_LE(std::abs(x - 2.), e + delta * (std::min)(x, 2.) + 1e-15);
+      BOOST_CHECK_LE(std::abs(y - 2.), e + delta * (std::min)(y, 2.) + 1e-15);
+    }
+  double tiny = (std::numeric_limits<double>::min)();
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{0., tiny}}, Diagram{}, 0., 0.01), tiny / 2.);
+  double inf = std::numeric_limits<double>::infinity();
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{0., inf}}, a, 1., 0.1), inf);
+  for (double invalid : {-1., inf, std::numeric_limits<double>::quiet_NaN()}) {
+    BOOST_CHECK_THROW(bottleneck_distance(a, b, invalid), std::invalid_argument);
+    BOOST_CHECK_THROW(bottleneck_distance(a, b, 0., invalid), std::invalid_argument);
+  }
 }
 
 BOOST_AUTO_TEST_CASE(global) {

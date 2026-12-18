@@ -14,6 +14,7 @@
 #define BOTTLENECK_H_
 
 #include <gudhi/Graph_matching.h>
+#include <gudhi/Bottleneck/Tolerance.h>
 
 #include <CGAL/version.h>  // for CGAL_VERSION_NR
 
@@ -32,26 +33,18 @@ namespace Gudhi {
 
 namespace persistence_diagram {
 
-inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
-  double lower = 0.;
-  double upper = g.max_dist_to_diagonal();
-  // The graph places the smaller finite diagram on the V side.
-  if (g.on_the_v_diagonal(0) || upper <= g.bottleneck_alive())
-    return upper;
+namespace bottleneck_detail {
 
-  const bool exact_search = e <= (std::numeric_limits<double>::min)();
+// The upper endpoint is feasible. The lower endpoint is a bound and
+// may itself be feasible. Keep a partial matching for larger radii.
+inline double threshold_search(Persistence_graph& g, Tolerance tolerance, double lower, double upper, Graph_matching& m) {
   const double alpha = std::pow(g.size(), 1. / 5.);
-  // A failed decision leaves a partial matching for all larger radii.
-  // After success restore that matching before decreasing the radius.
-  Graph_matching m(g);
-  Graph_matching saved(g);
+  Graph_matching saved(m);
   unsigned probe_delay = 1;
   unsigned steps_until_probe = 0;
-  // Filtering intervals of persistence <= e can already cost e/2.
-  // Reserve the other e/2 for the midpoint of the final bracket.
-  while (upper > lower && (exact_search || upper - lower > e)) {
+  while (upper > tolerance.limit(lower)) {
     // When close, try to certify optimality by testing the predecessor of upper.
-    const bool probe = exact_search && steps_until_probe == 0 && lower >= 0.99 * upper;
+    const bool probe = tolerance.exact_search() && steps_until_probe == 0 && lower >= 0.99 * upper;
     // TODO: Use std::lerp(lower, upper, 1. / alpha) when we move to C++20.
     double step = probe ? std::nextafter(upper, 0.) : force_to_double(lower + (upper - lower) / alpha);
     if (step <= lower || step >= upper) {
@@ -63,9 +56,9 @@ inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
     m.match_exposed();
     while (m.multi_augment()) {}
     if (m.perfect()) {
-      // The matching certifies a feasible threshold, possibly far below
-      // step. Keep the approximate search independent of tie breaking.
-      upper = exact_search ? m.cost() : step;
+      // In particular, a relative search must reach zero when D = 0.
+      // The matching can certify this long before step reaches zero.
+      upper = tolerance.exact_search() || tolerance.relative() ? (std::max)(g.bottleneck_alive(), m.cost()) : step;
       m = saved;
     } else {
       if (probe || step == lower)
@@ -82,44 +75,68 @@ inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
       --steps_until_probe;
     }
   }
-  return lower + (upper - lower) / 2.;
+  return tolerance.estimate(lower, upper);
+}
+
+inline double compute(Persistence_graph& g, Tolerance tolerance) {
+  const double lower = g.bottleneck_alive();
+  const double upper = g.max_dist_to_diagonal();
+  // The graph puts the smaller finite diagram on the V side.
+  if (g.on_the_v_diagonal(0) || upper <= lower) return (std::max)(lower, upper);
+  if (upper <= tolerance.limit(lower)) return tolerance.estimate(lower, upper);
+  Graph_matching m(g);
+  return threshold_search(g, tolerance, lower, upper, m);
+}
+
+}  // namespace bottleneck_detail
+
+inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
+  return bottleneck_detail::compute(g, {e, 0.});
 }
 
 inline double bottleneck_distance_exact(Persistence_graph& g) {
   return bottleneck_distance_approx(g, 0.);
 }
 
-/** \brief Function to compute the Bottleneck distance between two persistence diagrams.
+/** \brief Compute the bottleneck distance with absolute and relative tolerances.
  *
- * \tparam Persistence_diagram1,Persistence_diagram2
- * models of the concept `PersistenceDiagram`.
+ * \tparam Persistence_diagram1,Persistence_diagram2 Models of \c PersistenceDiagram.
+ * \param[in] diag1 The first diagram.
+ * \param[in] diag2 The second diagram.
+ * \param[in] e Absolute tolerance, in the same units as the coordinates.
+ * \param[in] delta Relative tolerance, e.g. 0.01 for a factor of 1.01.
+ * \throws std::invalid_argument if either tolerance is negative or nonfinite.
  *
- * \param[in] diag1 The first persistence diagram.
- * \param[in] diag2 The second persistence diagram.
- *
- * \param[in] e
- * \parblock
- * If `e` is 0, compute the exact distance for double-precision edge weights.
- *
- * A positive `e` requests an additive `e`-approximation, up to rounding error.
- * Larger tolerances can speed up the search and allow skipping short intervals.
- *
- * By default, `e` is the smallest positive normal double.
- * \endparblock
+ * For finite distance \f$D\f$, the result \f$x\f$ satisfies
+ * \f$|x-D| \le e + \delta \min(x,D)\f$ up to rounding error.
+ * Set \c e to zero for a purely multiplicative guarantee, or both
+ * tolerances to zero for the exact distance with double-precision edge weights.
+ * An infinite distance is returned as infinity.
  *
  * \ingroup bottleneck_distance
  */
-template<typename Persistence_diagram1, typename Persistence_diagram2>
-double bottleneck_distance(const Persistence_diagram1 &diag1, const Persistence_diagram2 &diag2,
-                           double e = (std::numeric_limits<double>::min)()) {
+template <typename Persistence_diagram1, typename Persistence_diagram2>
+double bottleneck_distance(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2, double e, double delta) {
+  bottleneck_detail::Tolerance tolerance(e, delta);
   Persistence_graph g(diag1, diag2, e);
-  if (g.bottleneck_alive() == std::numeric_limits<double>::infinity())
-    return std::numeric_limits<double>::infinity();
-  return (std::max)(g.bottleneck_alive(), e == 0. ? bottleneck_distance_exact(g) : bottleneck_distance_approx(g, e));
+  return bottleneck_detail::compute(g, tolerance);
+}
+
+/** \brief Compute the bottleneck distance with absolute tolerance \c e.
+ *
+ * Equivalent to \c bottleneck_distance(diag1,diag2,e,0.). The default is the
+ * smallest positive normal double. Larger tolerances can speed up the search
+ * and allow skipping short intervals. Use zero for an exact computation.
+ *
+ * \ingroup bottleneck_distance
+ */
+template <typename Persistence_diagram1, typename Persistence_diagram2>
+double bottleneck_distance(const Persistence_diagram1& diag1, const Persistence_diagram2& diag2,
+                           double e = (std::numeric_limits<double>::min)()) {
+  return bottleneck_distance(diag1, diag2, e, 0.);
 }
 
 }  // namespace persistence_diagram
-
 }  // namespace Gudhi
 
 #endif  // BOTTLENECK_H_

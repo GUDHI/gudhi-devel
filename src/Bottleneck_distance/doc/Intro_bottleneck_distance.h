@@ -26,7 +26,7 @@ namespace persistence_diagram {
  * 
  * The bottleneck distance measures the similarity between two persistence diagrams. It is the shortest distance b for
  * which there exists a perfect matching between the points of the two diagrams (completed with all the points on the
- * diagonal in order to ignore cardinality mismatchs) such that any couple of matched points are at distance at most b,
+ * diagonal in order to ignore cardinality mismatches) such that any couple of matched points are at distance at most b,
  * where the distance between points is the sup norm in \f$\mathbb{R}^2\f$ (not the Euclidean distance).
  *
  * \image html perturb_pd.png On this picture, the red edges represent the matching. The bottleneck distance is the length of the longest edge.
@@ -37,7 +37,18 @@ namespace persistence_diagram {
  * 
  * \section bottleneckdistanceprecision Distance computation
  *
- * The following example explains how the distance is computed:
+ * Pass zero as the third argument for an exact computation with double-precision edge weights.
+ * The default absolute tolerance is the smallest positive normal double.
+ * A fourth argument specifies a relative tolerance. For example,
+ * \c bottleneck_distance(diag1,diag2,0.,0.01) allows a factor of 1.01 in either direction
+ * and returns zero for diagrams at distance zero.
+ *
+ * With both tolerances, an estimate \f$x\f$ of the distance \f$D\f$ satisfies
+ * \f$|x-D| \le e + \delta \min(x,D)\f$ up to rounding error. Only the absolute tolerance
+ * \f$e\f$ allows discarding intervals with persistence at most \f$e\f$ before matching.
+ * Different orders of the input may give different estimates within these bounds.
+ *
+ * The following example computes the distance to the diagonal.
  *
  * \code{.cpp}
 #include <gudhi/Bottleneck.h>
@@ -66,10 +77,8 @@ int main() {
  * This other example computes the bottleneck distance from 2 persistence diagrams:
  * \include bottleneck_basic_example.cpp
  *
- * \code
-    Bottleneck distance = 0.75
-    Approx bottleneck distance = 0.743855
- * \endcode
+ * The distance is 0.75. The second call allows an absolute error of 0.1
+ * and the third allows a factor of 1.01 in either direction.
 
  */
 /** @} */  // end defgroup bottleneck_distance

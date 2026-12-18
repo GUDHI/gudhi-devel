@@ -27,6 +27,6 @@ print(f"diag1={diag1}")
 
 print(f"diag2={diag2}")
 
-print(f"Bottleneck distance approximation={bottleneck_distance(diag1, diag2, 0.1)}")
-
-print(f"Bottleneck distance exact value={bottleneck_distance(diag1, diag2)}")
+print(f"Absolute tolerance 0.1 gives {bottleneck_distance(diag1, diag2, e=0.1)}")
+print(f"Relative tolerance 0.01 gives {bottleneck_distance(diag1, diag2, delta=0.01)}")
+print(f"Exact bottleneck distance = {bottleneck_distance(diag1, diag2, e=0)}")

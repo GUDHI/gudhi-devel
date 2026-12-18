@@ -338,18 +338,20 @@ class BottleneckDistance(BaseEstimator, TransformerMixin):
     :Requires: `CGAL <installation.html#cgal>`_
     """
 
-    def __init__(self, e=None, n_jobs=None, epsilon=None):
+    def __init__(self, e=None, n_jobs=None, epsilon=None, *, delta=None):
         """
         Constructor for the BottleneckDistance class.
 
         Parameters:
             epsilon (double): **[deprecated]** consider using `e` instead.
-            e (double): absolute (additive) error tolerated on the distance (default is the smallest positive float),
-                see :func:`gudhi.bottleneck_distance`.
+            e (float): Absolute tolerance in the units of the diagram coordinates.
+            delta (float): Relative tolerance. Both tolerances follow the defaults and error guarantee of
+                :func:`gudhi.bottleneck_distance`.
             n_jobs (int): number of jobs to use for the computation. See :func:`pairwise_persistence_diagram_distances`
                 for details.
         """
         self.e = e
+        self.delta = delta
         self.epsilon = epsilon
         if self.epsilon is not None:
             if self.e is not None:
@@ -385,7 +387,7 @@ class BottleneckDistance(BaseEstimator, TransformerMixin):
         """
         e = self.epsilon if self.epsilon is not None else self.e
         return pairwise_persistence_diagram_distances(
-            X, self.diagrams_, metric="bottleneck", e=e, n_jobs=self.n_jobs
+            X, self.diagrams_, metric="bottleneck", e=e, delta=self.delta, n_jobs=self.n_jobs
         )
 
 
@@ -403,10 +405,8 @@ class BottleneckDistance(BaseEstimator, TransformerMixin):
         try:
             from .. import bottleneck_distance
 
-            if self.epsilon is not None:
-                return bottleneck_distance(diag1, diag2, e=self.epsilon)
-            else:
-                return bottleneck_distance(diag1, diag2, e=self.e)
+            e = self.epsilon if self.epsilon is not None else self.e
+            return bottleneck_distance(diag1, diag2, e=e, delta=self.delta)
         except ImportError:
             print("Gudhi built without CGAL")
             raise

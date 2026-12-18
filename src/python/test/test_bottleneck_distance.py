@@ -125,3 +125,32 @@ def test_native_bottleneck_rounding():
     b = [(0.3, y) for _, y in a]
     for e in (0, None):
         assert gudhi.bottleneck_distance(a, b, e) == gudhi.bottleneck_distance(b, a, e) == 0.7
+
+
+def test_native_bottleneck_tolerances():
+    import math
+    import sys
+
+    distance = gudhi.bottleneck_distance
+    a = [(0., 13.), (100., 116.)]
+    b = [(6., 7.), (100., 116.)]
+    assert distance(a, b, delta=0) == distance(a, b, 0) == 6.
+    for e, delta in [(None, 0.01), (0., 0.1), (1., 0.01), (1., None)]:
+        for x, y in [(a, b), (b, a)]:
+            answer = distance(x, y, e, delta=delta)
+            assert abs(answer - 6.) <= (e or 0.) + (delta or 0.) * min(answer, 6.) + 1e-14
+
+    assert distance(a, a[::-1], delta=0.1) == 0.
+    assert distance(a, [(2., math.inf)], delta=0.1) == math.inf
+    tiny = [(0., sys.float_info.min)]
+    assert distance(tiny, []) == 0.
+    for delta in (0., 0.01):
+        assert distance(tiny, [], delta=delta) == sys.float_info.min / 2
+
+    with pytest.raises(TypeError):
+        distance(a, b, 0., 0.01)
+    for invalid in (-0.01, math.nan, math.inf):
+        with pytest.raises(ValueError):
+            distance(a, b, delta=invalid)
+        with pytest.raises(ValueError):
+            distance(a, b, e=invalid)

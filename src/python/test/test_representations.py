@@ -290,6 +290,21 @@ def test_entropy_miscalculation():
     area = np.linalg.norm(pefN, ord=1)
     assert area == pytest.approx(1)
 
+
+def test_bottleneck_distance_relative():
+    from sklearn.base import clone
+    from gudhi import bottleneck_distance
+
+    a = np.array([[0., 10.], [1., 11.], [4., 14.]])
+    b = np.array([[0., 10.], [3., 13.], [4., 14.]])
+    for e in (None, 0.25):
+        metric = clone(BottleneckDistance(e, 1, delta=0.1))
+        assert metric.delta == 0.1
+        expected = bottleneck_distance(a, b, e, delta=0.1)
+        assert metric(a, b) == expected
+        assert metric.fit([b]).transform([a])[0, 0] == expected
+
+
 def test_bottleneck_distance_deprecated_argument():
     empty_diag = np.empty(shape = [0, 2])
     with pytest.warns(DeprecationWarning):
