@@ -22,7 +22,6 @@
 #include <limits>  // for numeric_limits
 
 #include <cmath>
-#include <cfloat>  // FLT_EVAL_METHOD
 
 // Make compilation fail - required for external projects - https://github.com/GUDHI/gudhi-devel/issues/10
 #if CGAL_VERSION_NR < 1041101000
@@ -43,19 +42,18 @@ inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
   const double alpha = std::pow(graph_size, 1. / 5.);
   Graph_matching m(g);
   Graph_matching biggest_unperfect(g);
-  while (b_upper_bound - b_lower_bound > 2 * e) {
-    double step = b_lower_bound + (b_upper_bound - b_lower_bound) / alpha;
-#if !defined FLT_EVAL_METHOD || FLT_EVAL_METHOD < 0 || FLT_EVAL_METHOD > 1
-    // On platforms where double computation is done with excess precision,
-    // we force it to its true precision so the following test is reliable.
-    volatile double drop_excess_precision = step;
-    step = drop_excess_precision;
-    // Alternative: step = CGAL::IA_force_to_double(step);
-#endif
-    if (step <= b_lower_bound || step >= b_upper_bound)  // Avoid precision problem
-      break;
+  // Filtering intervals of persistence <= e can already cost e/2.
+  // Reserve the other e/2 for the midpoint of the final bracket.
+  while (b_upper_bound - b_lower_bound > e) {
+    // TODO: Use std::lerp(b_lower_bound, b_upper_bound, 1. / alpha) when we move to C++20.
+    double step = force_to_double(b_lower_bound + (b_upper_bound - b_lower_bound) / alpha);
+    if (step <= b_lower_bound || step >= b_upper_bound) {
+      step = force_to_double(b_lower_bound + (b_upper_bound - b_lower_bound) / 2.);
+      if (step <= b_lower_bound || step >= b_upper_bound)
+        return b_upper_bound;
+    }
     m.set_r(step);
-    while (m.multi_augment()) {}  // compute a maximum matching (in the graph corresponding to the current r)
+    while (m.multi_augment()) {}  // Stop as soon as feasibility is decided.
     if (m.perfect()) {
       m = biggest_unperfect;
       b_upper_bound = step;
@@ -64,20 +62,20 @@ inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
       b_lower_bound = step;
     }
   }
-  return (b_lower_bound + b_upper_bound) / 2.;
+  return b_lower_bound + (b_upper_bound - b_lower_bound) / 2.;
 }
 
 inline double bottleneck_distance_exact(Persistence_graph& g) {
   std::vector<double> sd = g.sorted_distances();
-  long lower_bound_i = 0;
-  long upper_bound_i = sd.size() - 1;
+  std::size_t lower_bound_i = 0;
+  std::size_t upper_bound_i = sd.size() - 1;
   const double alpha = std::pow(g.size(), 1. / 5.);
   Graph_matching m(g);
   Graph_matching biggest_unperfect(g);
   while (lower_bound_i != upper_bound_i) {
-    long step = lower_bound_i + static_cast<long> ((upper_bound_i - lower_bound_i - 1) / alpha);
+    std::size_t step = lower_bound_i + static_cast<std::size_t> ((upper_bound_i - lower_bound_i - 1) / alpha);
     m.set_r(sd.at(step));
-    while (m.multi_augment()) {}  // compute a maximum matching (in the graph corresponding to the current r)
+    while (m.multi_augment()) {}  // Stop as soon as feasibility is decided.
     if (m.perfect()) {
       m = biggest_unperfect;
       upper_bound_i = step;
@@ -107,7 +105,7 @@ inline double bottleneck_distance_exact(Persistence_graph& g) {
  * limited precision of `double` and is usually a lot faster to compute,
  * whatever the value of `e`.
  *
- * Thus, by default, `e` is the smallest positive double.
+ * Thus, by default, `e` is the smallest positive normal double.
  * \endparblock
  *
  * \ingroup bottleneck_distance

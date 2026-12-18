@@ -18,6 +18,7 @@
 #include <gudhi/Persistence_graph.h>
 #include <gudhi/Internal_point.h>
 
+#include <memory>
 #include <unordered_set>
 #include <vector>
 #include <algorithm>  // for std::max
@@ -27,28 +28,26 @@ namespace Gudhi {
 
 namespace persistence_diagram {
 
-/** \internal \brief Variant of CGAL::Fuzzy_iso_box to ensure that the box ic closed. It isn't clear how necessary that is.
+/** \internal \brief Variant of CGAL::Fuzzy_iso_box to ensure that the box is closed.
  */
 struct Square_query {
   typedef CGAL::Dimension_tag<2> D;
   typedef Internal_point Point_d;
   typedef double FT;
-  bool contains(Point_d p) const {
-    return (std::max)(std::abs(p.x()-c.x()), std::abs(p.y()-c.y())) <= size;
+  bool contains(const Point_d& p) const { return p.distance(c) <= size; }
+  bool inner_range_intersects(CGAL::Kd_tree_rectangle<FT, D> const& r) const {
+    // Compare differences, as contains() does. Rounding c - size can
+    // otherwise exclude a point whose rounded distance is exactly size.
+    return force_to_double(c.x() - r.max_coord(0)) <= size &&
+           force_to_double(r.min_coord(0) - c.x()) <= size &&
+           force_to_double(c.y() - r.max_coord(1)) <= size &&
+           force_to_double(r.min_coord(1) - c.y()) <= size;
   }
-  bool inner_range_intersects(CGAL::Kd_tree_rectangle<FT, D> const&r) const {
-    return
-      r.max_coord(0) >= c.x() - size &&
-      r.min_coord(0) <= c.x() + size &&
-      r.max_coord(1) >= c.y() - size &&
-      r.min_coord(1) <= c.y() + size;
-  }
-  bool outer_range_contains(CGAL::Kd_tree_rectangle<FT, D> const&r) const {
-    return
-      r.min_coord(0) >= c.x() - size &&
-      r.max_coord(0) <= c.x() + size &&
-      r.min_coord(1) >= c.y() - size &&
-      r.max_coord(1) <= c.y() + size;
+  bool outer_range_contains(CGAL::Kd_tree_rectangle<FT, D> const& r) const {
+    return force_to_double(c.x() - r.min_coord(0)) <= size &&
+           force_to_double(r.max_coord(0) - c.x()) <= size &&
+           force_to_double(c.y() - r.min_coord(1)) <= size &&
+           force_to_double(r.max_coord(1) - c.y()) <= size;
   }
   Point_d c;
   FT size;
@@ -82,7 +81,8 @@ class Neighbors_finder {
   const Persistence_graph& g;
   const double r;
   Kd_tree kd_t;
-  std::unordered_set<int> projections_f;
+  std::vector<int> projections;
+  std::unordered_set<int> near_diagonal;
 };
 
 /** \internal \brief data structure used to find any point (including projections) in V near to a query point from U
@@ -112,38 +112,42 @@ class Layered_neighbors_finder {
 };
 
 inline Neighbors_finder::Neighbors_finder(const Persistence_graph& g, double r) :
-    g(g), r(r), kd_t(), projections_f() { }
+    g(g), r(r) {}
 
 inline void Neighbors_finder::add(int v_point_index) {
-  if (g.on_the_v_diagonal(v_point_index))
-    projections_f.emplace(v_point_index);
-  else
-    kd_t.insert(g.get_v_point(v_point_index));
+  if (g.on_the_v_diagonal(v_point_index)) {
+    projections.push_back(v_point_index);
+  } else {
+    auto point = g.get_v_point(v_point_index);
+    kd_t.insert(point);
+    if (point.distance_to_diagonal() <= r)
+      near_diagonal.insert(v_point_index);
+  }
 }
 
 inline int Neighbors_finder::pull_near(int u_point_index) {
-  int tmp;
-  int c = g.corresponding_point_in_v(u_point_index);
-  if (g.on_the_u_diagonal(u_point_index) && !projections_f.empty()) {
-    // Any pair of projection is at distance 0
-    tmp = *projections_f.cbegin();
-    projections_f.erase(tmp);
-  } else if (projections_f.count(c) && (g.distance(u_point_index, c) <= r)) {
-    // Is the query point near to its projection ?
-    tmp = c;
-    projections_f.erase(tmp);
+  // Diagonal copies are interchangeable. A real point can use any copy
+  // at half its persistence, even if its midpoint is not representable.
+  bool diagonal = g.on_the_u_diagonal(u_point_index);
+  if (!projections.empty() && (diagonal || g.get_u_point(u_point_index).distance_to_diagonal() <= r)) {
+    int index = projections.back();
+    projections.pop_back();
+    return index;
+  }
+  int index;
+  if (diagonal) {
+    if (near_diagonal.empty())
+      return null_point_index();
+    index = *near_diagonal.begin();
   } else {
-    // Is the query point near to a V point in the plane ?
-    Internal_point u_point = g.get_u_point(u_point_index);
-    auto neighbor = kd_t.search_any_point(Square_query{u_point, r});
+    auto neighbor = kd_t.search_any_point(Square_query{g.get_u_point(u_point_index), r});
     if (!neighbor)
       return null_point_index();
-    tmp = neighbor->point_index;
-    auto point = g.get_v_point(tmp);
-    int idx = point.point_index;
-    kd_t.remove(point, [idx](Internal_point const&p){return p.point_index == idx;});
+    index = neighbor->point_index;
   }
-  return tmp;
+  near_diagonal.erase(index);
+  kd_t.remove(g.get_v_point(index), [index](Internal_point const& p) { return p.point_index == index; });
+  return index;
 }
 
 inline std::vector<int> Neighbors_finder::pull_all_near(int u_point_index) {

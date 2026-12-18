@@ -68,7 +68,7 @@ int main() {
  *
  * \code
     Bottleneck distance = 0.75
-    Approx bottleneck distance = 0.808176
+    Approx bottleneck distance = 0.743855
  * \endcode
 
  */

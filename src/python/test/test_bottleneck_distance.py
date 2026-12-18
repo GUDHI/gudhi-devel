@@ -116,3 +116,12 @@ def test_invalid_format_bottleneck():
 
     with pytest.raises(TypeError):
         gudhi.hera.bottleneck_distance(diag2, diag2, 0)
+
+
+def test_native_bottleneck_rounding():
+    # The rounded difference fits in the closed ball even though
+    # 1 - (1 - 0.3) is greater than 0.3. Force a split in the search tree.
+    a = [(1., 101. * i) for i in range(1, 12)]
+    b = [(0.3, y) for _, y in a]
+    for e in (0, None):
+        assert gudhi.bottleneck_distance(a, b, e) == gudhi.bottleneck_distance(b, a, e) == 0.7

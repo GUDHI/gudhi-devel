@@ -80,20 +80,25 @@ BOOST_AUTO_TEST_CASE(persistence_graph) {
 }
 
 BOOST_AUTO_TEST_CASE(neighbors_finder) {
-  Persistence_graph g(v1, v2, 0.);
+  // The first pull must leave two neighbors, regardless of traversal order.
+  std::vector<std::pair<double, double>> u(4, {2., 6.});
+  std::vector<std::pair<double, double>> v = {{1., 6.}, {2., 6.}, {3., 7.}, {3.5, 6.}};
+  Persistence_graph g(u, v, 0.);
   Neighbors_finder nf(g, 1.);
-  for (int v_point_index = 1; v_point_index < ((n2 + n1)*9 / 10); v_point_index += 2)
-    nf.add(v_point_index);
-  //
-  int v_point_index_1 = nf.pull_near(n2 / 2);
-  BOOST_CHECK((v_point_index_1 == -1) || (g.distance(n2 / 2, v_point_index_1) <= 1.));
-  std::vector<int> l = nf.pull_all_near(n2 / 2);
-  bool v = true;
-  for (auto it = l.cbegin(); it != l.cend(); ++it)
-    v = v && (g.distance(n2 / 2, *it) > 1.);
-  BOOST_CHECK(v);
-  int v_point_index_2 = nf.pull_near(n2 / 2);
-  BOOST_CHECK(v_point_index_2 == -1);
+  for (int i = 0; i < g.size(); ++i)
+    nf.add(i);
+
+  int first = nf.pull_near(0);
+  BOOST_REQUIRE_NE(first, null_point_index());
+  auto neighbors = nf.pull_all_near(0);
+  BOOST_REQUIRE_EQUAL(neighbors.size(), 2u);
+  neighbors.push_back(first);
+  for (int i : neighbors)
+    BOOST_CHECK_LE(g.distance(0, i), 1.);
+  std::sort(neighbors.begin(), neighbors.end());
+  std::vector<int> expected = {0, 1, 2};
+  BOOST_CHECK_EQUAL_COLLECTIONS(neighbors.begin(), neighbors.end(), expected.begin(), expected.end());
+  BOOST_CHECK_EQUAL(nf.pull_near(0), null_point_index());
 }
 
 BOOST_AUTO_TEST_CASE(layered_neighbors_finder) {
@@ -137,7 +142,7 @@ void check_bottleneck_counterexample(const std::vector<std::pair<double, double>
                                      double expected) {
   double exact_ab = bottleneck_distance(a, b, 0.);
   double exact_ba = bottleneck_distance(b, a, 0.);
-  // Python's e=None maps to this overload's default value, the smallest positive double.
+  // Python's e=None maps to this overload's default value, the smallest positive normal double.
   double default_ab = bottleneck_distance(a, b);
   double default_ba = bottleneck_distance(b, a);
 
@@ -213,6 +218,42 @@ BOOST_AUTO_TEST_CASE(bottleneck_linux_perturbed_counterexample) {
   };
 
   check_bottleneck_counterexample(a, b, 0.4239824955642315);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_closed_box) {
+  // 1 - (1 - 0.3) rounds above 0.3. A box test based on the left
+  // endpoint used to prune all neighbors at the optimal radius.
+  std::vector<std::pair<double, double>> a(11, {1., 4.}), b(11, {0.3, 4.});
+  a.back().second = b.back().second = 10.;
+  check_bottleneck_counterexample(a, b, 0.7);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_diagonal_cost) {
+  using Diagram = std::vector<std::pair<double, double>>;
+  double x = std::ldexp(1., 52);
+  // x + 0.5 is not representable. Exercise both sides of the matching.
+  check_bottleneck_counterexample({{x, x + 1.}, {0., 10.}}, {{0., 10.}, {1., 1.25}}, 0.5);
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{x, x + 1.}}, Diagram{}, 0.), 0.5);
+  double big = (std::numeric_limits<double>::max)();
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{big / 2, big}}, Diagram{}, 0.), big / 4);
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{-big, big}}, Diagram{}), big);
+  BOOST_CHECK_EQUAL(bottleneck_distance(Diagram{{-big, big}}, Diagram{{0., big}}), big);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_error_budget) {
+  // Dropping (6,7) raises the distance from 6 to 6.5 before the
+  // search starts. Its error must also fit within the requested 1.
+  std::vector<std::pair<double, double>> a = {{0., 13.}, {100., 116.}};
+  std::vector<std::pair<double, double>> b = {{6., 7.}, {100., 116.}};
+  BOOST_CHECK_EQUAL(bottleneck_distance(a, b, 0.), 6.);
+  BOOST_CHECK_LE(std::abs(bottleneck_distance(a, b, 1.) - 6.), 1.);
+  BOOST_CHECK_LE(std::abs(bottleneck_distance(b, a, 1.) - 6.), 1.);
+}
+
+BOOST_AUTO_TEST_CASE(bottleneck_integer_coordinates) {
+  int hi = (std::numeric_limits<int>::max)();
+  std::vector<std::pair<int, int>> a = {{-hi, hi}}, empty;
+  BOOST_CHECK_EQUAL(bottleneck_distance(a, empty, 0.), static_cast<double>(hi));
 }
 
 BOOST_AUTO_TEST_CASE(global) {

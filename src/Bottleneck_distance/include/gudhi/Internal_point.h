@@ -11,9 +11,24 @@
 #ifndef INTERNAL_POINT_H_
 #define INTERNAL_POINT_H_
 
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+
 namespace Gudhi {
 
 namespace persistence_diagram {
+
+// A search radius and the edge weights compared with it must have the
+// same precision, including on platforms with excess precision (x87).
+inline double force_to_double(double value) {
+#if !defined FLT_EVAL_METHOD || FLT_EVAL_METHOD < 0 || FLT_EVAL_METHOD > 1
+  volatile double stored = value;
+  return stored;
+#else
+  return value;
+#endif
+}
 
 /** \internal \brief Returns the used index for encoding none of the points */
 int null_point_index();
@@ -45,6 +60,21 @@ struct Internal_point {
 
   double& y() {
     return vec[ 1 ];
+  }
+
+  double distance(const Internal_point& other) const {
+    return force_to_double((std::max)(std::abs(x() - other.x()), std::abs(y() - other.y())));
+  }
+
+  double midpoint() const {
+    double sum = force_to_double(x() + y());
+    return force_to_double(std::isfinite(sum) ? sum / 2 : x() / 2 + y() / 2);
+  }
+
+  double distance_to_diagonal() const {
+    double span = force_to_double(y() - x());
+    // Halve first only on overflow, to preserve small differences.
+    return force_to_double(std::isfinite(span) ? span / 2 : y() / 2 - x() / 2);
   }
 
   bool operator==(const Internal_point& p) const {

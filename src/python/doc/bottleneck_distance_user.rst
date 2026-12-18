@@ -74,6 +74,6 @@ The output is:
 
 .. testoutput::
 
-    Bottleneck distance approximation = 0.72
+    Bottleneck distance approximation = 0.74
     Bottleneck distance value = 0.75
 

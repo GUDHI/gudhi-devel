@@ -17,6 +17,7 @@
 #include <tbb/parallel_sort.h>
 #endif
 
+#include <tuple>
 #include <vector>
 #include <algorithm>
 #include <limits>  // for numeric_limits
@@ -46,7 +47,7 @@ public:
   int corresponding_point_in_v(int u_point_index) const;
   /** \internal \brief Given a point from U and a point from V, returns the distance between those points. */
   double distance(int u_point_index, int v_point_index) const;
-  /** \internal \brief Returns size = |U| + |V|. */
+  /** \internal \brief Returns the number of vertices on each side including diagonal copies. */
   int size() const;
   /** \internal \brief Is there as many infinite points (alive components) in both diagrams ? */
   double bottleneck_alive() const;
@@ -78,30 +79,26 @@ Persistence_graph::Persistence_graph(const Persistence_diagram1 &diag1,
   double inf = std::numeric_limits<double>::infinity();
   double neginf = -inf;
 
-  for (auto it = std::begin(diag1); it != std::end(diag1); ++it) {
-    if (std::get<0>(*it) != inf && std::get<1>(*it) != neginf){
-      if (std::get<0>(*it) == neginf && std::get<1>(*it) == inf)
-        u_inf++;
-      else if (std::get<0>(*it) == neginf)
-        u_nalive.push_back(std::get<1>(*it));
-      else if (std::get<1>(*it) == inf)
-        u_alive.push_back(std::get<0>(*it));
-      else if (std::get<1>(*it) - std::get<0>(*it) > e)
-        u.push_back(Internal_point(std::get<0>(*it), std::get<1>(*it), u.size()));
+  auto insert_points = [&](const auto& diagram, auto& points, auto& alive, auto& nalive, int& infinite) {
+    for (const auto& point : diagram) {
+      // The input coordinates need only be convertible to double. In
+      // particular, subtracting them in their own type can overflow.
+      double birth = std::get<0>(point);
+      double death = std::get<1>(point);
+      if (birth == inf || death == neginf)
+        continue;
+      if (birth == neginf && death == inf)
+        ++infinite;
+      else if (birth == neginf)
+        nalive.push_back(death);
+      else if (death == inf)
+        alive.push_back(birth);
+      else if (force_to_double(death - birth) > e)
+        points.emplace_back(birth, death, static_cast<int>(points.size()));
     }
-  }
-  for (auto it = std::begin(diag2); it != std::end(diag2); ++it) {
-    if (std::get<0>(*it) != inf && std::get<1>(*it) != neginf){
-      if (std::get<0>(*it) == neginf && std::get<1>(*it) == inf)
-        v_inf++;
-      else if (std::get<0>(*it) == neginf)
-        v_nalive.push_back(std::get<1>(*it));
-      else if (std::get<1>(*it) == inf)
-        v_alive.push_back(std::get<0>(*it));
-      else if (std::get<1>(*it) - std::get<0>(*it) > e)
-        v.push_back(Internal_point(std::get<0>(*it), std::get<1>(*it), v.size()));
-    }
-  }
+  };
+  insert_points(diag1, u, u_alive, u_nalive, u_inf);
+  insert_points(diag2, v, v_alive, v_nalive, v_inf);
   if (u.size() < v.size())
     swap(u, v);
 
@@ -113,9 +110,9 @@ Persistence_graph::Persistence_graph(const Persistence_diagram1 &diag1,
     std::sort(u_nalive.begin(), u_nalive.end());
     std::sort(v_nalive.begin(), v_nalive.end());
     for (auto it_u = u_alive.cbegin(), it_v = v_alive.cbegin(); it_u != u_alive.cend(); ++it_u, ++it_v)
-      b_alive = (std::max)(b_alive, std::fabs(*it_u - *it_v));
+      b_alive = (std::max)(b_alive, force_to_double(std::fabs(*it_u - *it_v)));
     for (auto it_u = u_nalive.cbegin(), it_v = v_nalive.cbegin(); it_u != u_nalive.cend(); ++it_u, ++it_v)
-      b_alive = (std::max)(b_alive, std::fabs(*it_u - *it_v));
+      b_alive = (std::max)(b_alive, force_to_double(std::fabs(*it_u - *it_v)));
   }
 }
 
@@ -138,11 +135,11 @@ inline int Persistence_graph::corresponding_point_in_v(int u_point_index) const 
 }
 
 inline double Persistence_graph::distance(int u_point_index, int v_point_index) const {
-  if (on_the_u_diagonal(u_point_index) && on_the_v_diagonal(v_point_index))
-    return 0.;
-  Internal_point p_u = get_u_point(u_point_index);
-  Internal_point p_v = get_v_point(v_point_index);
-  return (std::max)(std::fabs(p_u.x() - p_v.x()), std::fabs(p_u.y() - p_v.y()));
+  if (on_the_u_diagonal(u_point_index))
+    return on_the_v_diagonal(v_point_index) ? 0. : v.at(v_point_index).distance_to_diagonal();
+  if (on_the_v_diagonal(v_point_index))
+    return u.at(u_point_index).distance_to_diagonal();
+  return u.at(u_point_index).distance(v.at(v_point_index));
 }
 
 inline int Persistence_graph::size() const {
@@ -173,7 +170,7 @@ inline Internal_point Persistence_graph::get_u_point(int u_point_index) const {
   if (!on_the_u_diagonal(u_point_index))
     return u.at(u_point_index);
   Internal_point projector = v.at(corresponding_point_in_v(u_point_index));
-  double m = (projector.x() + projector.y()) / 2.;
+  double m = projector.midpoint();
   return Internal_point(m, m, u_point_index);
 }
 
@@ -181,17 +178,17 @@ inline Internal_point Persistence_graph::get_v_point(int v_point_index) const {
   if (!on_the_v_diagonal(v_point_index))
     return v.at(v_point_index);
   Internal_point projector = u.at(corresponding_point_in_u(v_point_index));
-  double m = (projector.x() + projector.y()) / 2.;
+  double m = projector.midpoint();
   return Internal_point(m, m, v_point_index);
 }
 
 inline double Persistence_graph::max_dist_to_diagonal() const {
   double max = 0.;
   for (auto& p : u)
-    max = (std::max)(max, p.y() - p.x());
+    max = (std::max)(max, p.distance_to_diagonal());
   for (auto& p : v)
-    max = (std::max)(max, p.y() - p.x());
-  return max / 2;
+    max = (std::max)(max, p.distance_to_diagonal());
+  return max;
 }
 
 }  // namespace persistence_diagram
