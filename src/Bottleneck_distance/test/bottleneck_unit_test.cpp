@@ -29,22 +29,21 @@ int n1 = 81;  // a natural number >0
 int n2 = 180;  // a natural number >0
 double upper_bound = 406.43;  // any real >0
 
-
-std::vector< std::pair<double, double> > v1, v2;
+static Persistence_graph random_graph() {
+  auto diagram = [](int size) {
+    std::vector<std::pair<double, double>> points;
+    for (int i = 0; i < size; ++i) {
+      double a = Gudhi::random::get_uniform<double>(0., upper_bound);
+      double b = Gudhi::random::get_uniform<double>(0., upper_bound);
+      points.emplace_back(std::min(a, b), std::max(a, b));
+    }
+    return points;
+  };
+  return Persistence_graph(diagram(n1), diagram(n2), 0.);
+}
 
 BOOST_AUTO_TEST_CASE(persistence_graph) {
-  // Random construction
-  for (int i = 0; i < n1; i++) {
-    double a = Gudhi::random::get_uniform<double>(0., upper_bound);;
-    double b = Gudhi::random::get_uniform<double>(0., upper_bound);;
-    v1.emplace_back(std::min(a, b), std::max(a, b));
-  }
-  for (int i = 0; i < n2; i++) {
-    double a = Gudhi::random::get_uniform<double>(0., upper_bound);;
-    double b = Gudhi::random::get_uniform<double>(0., upper_bound);;
-    v2.emplace_back(std::min(a, b), std::max(a, b));
-  }
-  Persistence_graph g(v1, v2, 0.);
+  auto g = random_graph();
   std::vector<double> d(g.sorted_distances());
   //
   BOOST_CHECK(!g.on_the_u_diagonal(n1 - 1));
@@ -106,24 +105,67 @@ BOOST_AUTO_TEST_CASE(neighbors_finder) {
   BOOST_CHECK_EQUAL(nf.pull_near(0), null_point_index());
 }
 
+BOOST_AUTO_TEST_CASE(neighbors_finder_deletions) {
+  // Interleave diagonal and ordinary queries on a subset spanning several
+  // leaves. Equal coordinates must still identify distinct vertices.
+  std::vector<std::pair<double, double>> points;
+  for (int i = 0; i < 128; ++i) {
+    double x = i % 8;
+    points.emplace_back(x, x + 1 + i % 5);
+  }
+  Persistence_graph g(points, points, 0.);
+  Neighbors_finder nf(g, 1.);
+  std::vector<int> remaining;
+  for (int v = 0; !g.on_the_v_diagonal(v); ++v)
+    if (v % 3 != 0) {
+      nf.add(v);
+      remaining.push_back(v);
+    }
+
+  auto pull = [&](int u) {
+    auto eligible = [&](int v) { return g.distance(u, v) <= 1.; };
+    int v = nf.pull_near(u);
+    if (v == null_point_index()) {
+      BOOST_CHECK(std::none_of(remaining.begin(), remaining.end(), eligible));
+    } else {
+      auto it = std::find(remaining.begin(), remaining.end(), v);
+      BOOST_REQUIRE(it != remaining.end());
+      BOOST_CHECK(eligible(v));
+      remaining.erase(it);
+    }
+    return v != null_point_index();
+  };
+  for (int u = 0; !g.on_the_u_diagonal(u); ++u) {
+    pull(g.corresponding_point_in_u(u));
+    pull(u);
+  }
+  // Drain any points left by the arbitrary choices above.
+  for (int u = 0; !g.on_the_u_diagonal(u); ++u)
+    while (pull(u)) {}
+  BOOST_CHECK(remaining.empty());
+}
+
 BOOST_AUTO_TEST_CASE(layered_neighbors_finder) {
-  Persistence_graph g(v1, v2, 0.);
+  std::vector<std::pair<double, double>> points = {{1., 3.}, {5., 8.}};
+  Persistence_graph g(points, points, 0.);
   Layered_neighbors_finder lnf(g, 1.);
-  for (int v_point_index = 1; v_point_index < ((n2 + n1)*9 / 10); v_point_index += 2)
-    lnf.add(v_point_index, v_point_index % 7);
-  //
-  int v_point_index_1 = lnf.pull_near(n2 / 2, 6);
-  BOOST_CHECK((v_point_index_1 == -1) || (g.distance(n2 / 2, v_point_index_1) <= 1.));
-  int v_point_index_2 = lnf.pull_near(n2 / 2, 6);
-  BOOST_CHECK(v_point_index_2 == -1);
-  v_point_index_1 = lnf.pull_near(n2 / 2, 0);
-  BOOST_CHECK((v_point_index_1 == -1) || (g.distance(n2 / 2, v_point_index_1) <= 1.));
-  v_point_index_2 = lnf.pull_near(n2 / 2, 0);
-  BOOST_CHECK(v_point_index_2 == -1);
+  lnf.add(0, 0);
+  lnf.add(1, 0);
+  lnf.add(2, 6);
+  lnf.add(3, 6);
+
+  // The first point is exactly one unit from both diagonal copies.
+  int a = lnf.pull_near(0, 6);
+  int b = lnf.pull_near(0, 6);
+  BOOST_CHECK((a == 2 && b == 3) || (a == 3 && b == 2));
+  BOOST_CHECK_EQUAL(lnf.pull_near(0, 6), null_point_index());
+  BOOST_CHECK_EQUAL(lnf.pull_near(0, 0), 0);
+  BOOST_CHECK_EQUAL(lnf.pull_near(0, 0), null_point_index());
+  BOOST_CHECK_EQUAL(lnf.pull_near(1, 0), 1);
 }
 
 BOOST_AUTO_TEST_CASE(graph_matching) {
-  Persistence_graph g(v1, v2, 0.);
+  auto g = random_graph();
   Graph_matching m1(g);
   m1.set_r(0.);
   int e = 0;
@@ -228,16 +270,16 @@ BOOST_AUTO_TEST_CASE(bottleneck_linux_perturbed_counterexample) {
 BOOST_AUTO_TEST_CASE(bottleneck_closed_box) {
   // 1 - (1 - 0.3) rounds above 0.3. A box test based on the left
   // endpoint used to prune all neighbors at the optimal radius.
-  std::vector<std::pair<double, double>> a(11, {1., 4.}), b(11, {0.3, 4.});
+  std::vector<std::pair<double, double>> a(65, {1., 4.}), b(65, {0.3, 4.});
   a.back().second = b.back().second = 10.;
   check_bottleneck_counterexample(a, b, 0.7);
 
-  // The nested-interval shortcut bypasses the CGAL tree. Exercise its
+  // The nested-interval shortcut bypasses the threshold search. Exercise its
   // closed-box predicate directly at the critical radius as well.
   Persistence_graph g(a, b, 0.);
   Neighbors_finder nf(g, 0.7);
   for (int i = 0; !g.on_the_v_diagonal(i); ++i) nf.add(i);
-  BOOST_CHECK_EQUAL(nf.pull_all_near(0).size(), 10u);
+  BOOST_CHECK_EQUAL(nf.pull_all_near(0).size(), 64u);
 }
 
 BOOST_AUTO_TEST_CASE(bottleneck_diagonal_cost) {

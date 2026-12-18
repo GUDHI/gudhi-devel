@@ -17,8 +17,6 @@
 #include <gudhi/Bottleneck/Tolerance.h>
 #include <gudhi/Bottleneck/Incremental_matching.h>
 
-#include <CGAL/version.h>  // for CGAL_VERSION_NR
-
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -26,11 +24,6 @@
 #include <limits>  // for numeric_limits
 
 #include <cmath>
-
-// Make compilation fail - required for external projects - https://github.com/GUDHI/gudhi-devel/issues/10
-#if CGAL_VERSION_NR < 1041101000
-# error bottleneck_distance is only available for CGAL >= 4.11
-#endif
 
 namespace Gudhi {
 

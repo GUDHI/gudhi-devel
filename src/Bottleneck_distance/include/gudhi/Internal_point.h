@@ -90,18 +90,6 @@ inline int null_point_index() {
   return -1;
 }
 
-struct Construct_coord_iterator {
-  typedef const double* result_type;
-
-  const double* operator()(const Internal_point& p) const {
-    return p.vec;
-  }
-
-  const double* operator()(const Internal_point& p, int) const {
-    return p.vec + 2;
-  }
-};
-
 }  // namespace persistence_diagram
 
 }  // namespace Gudhi
