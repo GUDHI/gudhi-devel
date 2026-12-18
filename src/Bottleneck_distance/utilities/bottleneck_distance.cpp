@@ -20,8 +20,7 @@ int main(int argc, char** argv) {
   if (argc < 3) {
     std::clog << "To run this program please provide as an input two files with persistence diagrams. Each file" <<
         " should contain a birth-death pair per line. Third, optional parameter is an error bound on the bottleneck" <<
-        " distance (set by default to the smallest positive double value). If you set the error bound to 0, be" <<
-        " aware this version is exact but expensive. The program will now terminate \n";
+        " distance (set by default to the smallest positive normal double value). Use 0 for an exact search.\n";
     return -1;
   }
   std::vector<std::pair<double, double>> diag1 = Gudhi::read_persistence_intervals_in_dimension(argv[1]);

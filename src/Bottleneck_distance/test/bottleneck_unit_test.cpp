@@ -256,6 +256,17 @@ BOOST_AUTO_TEST_CASE(bottleneck_integer_coordinates) {
   BOOST_CHECK_EQUAL(bottleneck_distance(a, empty, 0.), static_cast<double>(hi));
 }
 
+BOOST_AUTO_TEST_CASE(bottleneck_adjacent_weights) {
+  // Many feasible edge lengths just above the optimum. The predecessor
+  // probe can succeed repeatedly, but must still reach the optimal 1.
+  std::vector<std::pair<double, double>> a(271, {-0.25, 5.}), b;
+  a.front().first = 0.;
+  for (int i = 90; i >= 1; --i)
+    b.insert(b.end(), 3, {-1. - i * std::numeric_limits<double>::epsilon(), 6.});
+  b.emplace_back(0., 6.);
+  check_bottleneck_counterexample(a, b, 1.);
+}
+
 BOOST_AUTO_TEST_CASE(global) {
   double delta_min = upper_bound / 1000.;
   double delta_max = upper_bound / 100.;

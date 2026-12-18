@@ -33,58 +33,60 @@ namespace Gudhi {
 namespace persistence_diagram {
 
 inline double bottleneck_distance_approx(Persistence_graph& g, double e) {
-  double b_lower_bound = 0.;
-  double b_upper_bound = g.max_dist_to_diagonal();
-  int graph_size = g.size();
-  if (graph_size <= 1)
-    // The value of alpha would be wrong in this case
-    return b_upper_bound;
-  const double alpha = std::pow(graph_size, 1. / 5.);
+  double lower = 0.;
+  double upper = g.max_dist_to_diagonal();
+  // The graph places the smaller finite diagram on the V side.
+  if (g.on_the_v_diagonal(0) || upper <= g.bottleneck_alive())
+    return upper;
+
+  const bool exact_search = e <= (std::numeric_limits<double>::min)();
+  const double alpha = std::pow(g.size(), 1. / 5.);
+  // A failed decision leaves a partial matching for all larger radii.
+  // After success restore that matching before decreasing the radius.
   Graph_matching m(g);
-  Graph_matching biggest_unperfect(g);
+  Graph_matching saved(g);
+  unsigned probe_delay = 1;
+  unsigned steps_until_probe = 0;
   // Filtering intervals of persistence <= e can already cost e/2.
   // Reserve the other e/2 for the midpoint of the final bracket.
-  while (b_upper_bound - b_lower_bound > e) {
-    // TODO: Use std::lerp(b_lower_bound, b_upper_bound, 1. / alpha) when we move to C++20.
-    double step = force_to_double(b_lower_bound + (b_upper_bound - b_lower_bound) / alpha);
-    if (step <= b_lower_bound || step >= b_upper_bound) {
-      step = force_to_double(b_lower_bound + (b_upper_bound - b_lower_bound) / 2.);
-      if (step <= b_lower_bound || step >= b_upper_bound)
-        return b_upper_bound;
+  while (upper > lower && (exact_search || upper - lower > e)) {
+    // When close, try to certify optimality by testing the predecessor of upper.
+    const bool probe = exact_search && steps_until_probe == 0 && lower >= 0.99 * upper;
+    // TODO: Use std::lerp(lower, upper, 1. / alpha) when we move to C++20.
+    double step = probe ? std::nextafter(upper, 0.) : force_to_double(lower + (upper - lower) / alpha);
+    if (step <= lower || step >= upper) {
+      step = force_to_double(lower + (upper - lower) / 2.);
+      if (step <= lower || step >= upper)
+        step = std::nextafter(upper, 0.);  // adjacent doubles, test zero too
     }
     m.set_r(step);
-    while (m.multi_augment()) {}  // Stop as soon as feasibility is decided.
+    m.match_exposed();
+    while (m.multi_augment()) {}
     if (m.perfect()) {
-      m = biggest_unperfect;
-      b_upper_bound = step;
+      // The matching certifies a feasible threshold, possibly far below
+      // step. Keep the approximate search independent of tie breaking.
+      upper = exact_search ? m.cost() : step;
+      m = saved;
     } else {
-      biggest_unperfect = m;
-      b_lower_bound = step;
+      if (probe || step == lower)
+        return upper;  // the largest representable value below upper failed
+      lower = step;
+      saved = m;
+    }
+    if (probe) {
+      // A feasible probe may reduce the upper bound by just one ulp. Wait
+      // 1, 2, 4, ... ordinary subdivisions between probes.
+      steps_until_probe = probe_delay;
+      probe_delay *= 2;
+    } else if (steps_until_probe > 0) {
+      --steps_until_probe;
     }
   }
-  return b_lower_bound + (b_upper_bound - b_lower_bound) / 2.;
+  return lower + (upper - lower) / 2.;
 }
 
 inline double bottleneck_distance_exact(Persistence_graph& g) {
-  std::vector<double> sd = g.sorted_distances();
-  std::size_t lower_bound_i = 0;
-  std::size_t upper_bound_i = sd.size() - 1;
-  const double alpha = std::pow(g.size(), 1. / 5.);
-  Graph_matching m(g);
-  Graph_matching biggest_unperfect(g);
-  while (lower_bound_i != upper_bound_i) {
-    std::size_t step = lower_bound_i + static_cast<std::size_t> ((upper_bound_i - lower_bound_i - 1) / alpha);
-    m.set_r(sd.at(step));
-    while (m.multi_augment()) {}  // Stop as soon as feasibility is decided.
-    if (m.perfect()) {
-      m = biggest_unperfect;
-      upper_bound_i = step;
-    } else {
-      biggest_unperfect = m;
-      lower_bound_i = step + 1;
-    }
-  }
-  return sd.at(lower_bound_i);
+  return bottleneck_distance_approx(g, 0.);
 }
 
 /** \brief Function to compute the Bottleneck distance between two persistence diagrams.
@@ -97,15 +99,12 @@ inline double bottleneck_distance_exact(Persistence_graph& g) {
  *
  * \param[in] e
  * \parblock
- * If `e` is 0, this uses an expensive algorithm to compute the exact distance.
+ * If `e` is 0, compute the exact distance for double-precision edge weights.
  *
- * If `e` is not 0, it asks for an additive `e`-approximation, and currently
- * also allows a small multiplicative error (the last 2 or 3 bits of the
- * mantissa may be wrong). This version of the algorithm takes advantage of the
- * limited precision of `double` and is usually a lot faster to compute,
- * whatever the value of `e`.
+ * A positive `e` requests an additive `e`-approximation, up to rounding error.
+ * Larger tolerances can speed up the search and allow skipping short intervals.
  *
- * Thus, by default, `e` is the smallest positive normal double.
+ * By default, `e` is the smallest positive normal double.
  * \endparblock
  *
  * \ingroup bottleneck_distance
