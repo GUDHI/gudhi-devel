@@ -8,7 +8,7 @@
 #   - 2025/01 Vincent Rouvreau: BottleneckDistance(epsilon=...) is deprecated. Consider using BottleneckDistance(e=...)
 #   - YYYY/MM Author: Description of the modification
 
-__license__ = "GPL v3"
+__license__ = "MIT"
 
 
 import numpy as np
@@ -17,6 +17,7 @@ from sklearn.metrics import pairwise_distances
 from joblib import Parallel, delayed
 import warnings
 
+from gudhi import bottleneck_distance
 from gudhi.hera import wasserstein_distance as hera_wasserstein_distance
 from .preprocessing import Padding
 
@@ -210,20 +211,14 @@ def pairwise_persistence_diagram_distances(
     XX = np.reshape(np.arange(len(X)), [-1, 1])
     YY = None if Y is None or Y is X else np.reshape(np.arange(len(Y)), [-1, 1])
     if metric == "bottleneck":
-        try:
-            from .. import bottleneck_distance
-
-            return _pairwise(
-                pairwise_distances,
-                True,
-                XX,
-                YY,
-                metric=_sklearn_wrapper(bottleneck_distance, X, Y, **kwargs),
-                n_jobs=n_jobs,
-            )
-        except ImportError:
-            print("Gudhi built without CGAL")
-            raise
+        return _pairwise(
+            pairwise_distances,
+            True,
+            XX,
+            YY,
+            metric=_sklearn_wrapper(bottleneck_distance, X, Y, **kwargs),
+            n_jobs=n_jobs,
+        )
     elif metric == "pot_wasserstein":
         try:
             from gudhi.wasserstein import wasserstein_distance as pot_wasserstein_distance
@@ -334,22 +329,22 @@ class SlicedWassersteinDistance(BaseEstimator, TransformerMixin):
 class BottleneckDistance(BaseEstimator, TransformerMixin):
     r"""
     This is a class for computing the bottleneck distance matrix from a list of persistence diagrams.
-
-    :Requires: `CGAL <installation.html#cgal>`_
     """
 
-    def __init__(self, e=None, n_jobs=None, epsilon=None):
+    def __init__(self, e=None, n_jobs=None, epsilon=None, *, delta=None):
         """
         Constructor for the BottleneckDistance class.
 
         Parameters:
             epsilon (double): **[deprecated]** consider using `e` instead.
-            e (double): absolute (additive) error tolerated on the distance (default is the smallest positive float),
-                see :func:`gudhi.bottleneck_distance`.
+            e (float): Absolute tolerance in the units of the diagram coordinates.
+            delta (float): Relative tolerance. Both tolerances follow the defaults and error guarantee of
+                :func:`gudhi.bottleneck_distance`.
             n_jobs (int): number of jobs to use for the computation. See :func:`pairwise_persistence_diagram_distances`
                 for details.
         """
         self.e = e
+        self.delta = delta
         self.epsilon = epsilon
         if self.epsilon is not None:
             if self.e is not None:
@@ -385,7 +380,7 @@ class BottleneckDistance(BaseEstimator, TransformerMixin):
         """
         e = self.epsilon if self.epsilon is not None else self.e
         return pairwise_persistence_diagram_distances(
-            X, self.diagrams_, metric="bottleneck", e=e, n_jobs=self.n_jobs
+            X, self.diagrams_, metric="bottleneck", e=e, delta=self.delta, n_jobs=self.n_jobs
         )
 
 
@@ -400,16 +395,8 @@ class BottleneckDistance(BaseEstimator, TransformerMixin):
         Returns:
             float: bottleneck distance.
         """
-        try:
-            from .. import bottleneck_distance
-
-            if self.epsilon is not None:
-                return bottleneck_distance(diag1, diag2, e=self.epsilon)
-            else:
-                return bottleneck_distance(diag1, diag2, e=self.e)
-        except ImportError:
-            print("Gudhi built without CGAL")
-            raise
+        e = self.epsilon if self.epsilon is not None else self.e
+        return bottleneck_distance(diag1, diag2, e=e, delta=self.delta)
 
 
 class PersistenceFisherDistance(BaseEstimator, TransformerMixin):

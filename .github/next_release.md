@@ -10,6 +10,9 @@ Below is a list of changes:
 - [Module](link)
      - **...**
 
+- Bottleneck distance [C++](https://gudhi.inria.fr/doc/latest/group__bottleneck__distance.html) and [Python](https://gudhi.inria.fr/python/latest/bottleneck_distance_user.html)
+     - Fix wrong results, speed up, remove CGAL (GPL) dependency, add relative tolerance, return pair realizing the distance.
+
 - Simplex tree [`[Python`](https://gudhi.inria.fr/python/latest/simplex_tree_ref.html)
      - `expansion_with_blocker` is deprecated. Please consider using `expansion_with_blockers`.
 

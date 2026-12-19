@@ -13,7 +13,7 @@ from gudhi.cover_complex import _save_to_html
      - YYYY/MM Author: Description of the modification
 """
 
-__license__ = "GPL v3"
+__license__ = "MIT"
 
 parser = argparse.ArgumentParser(description='Creates an html Keppler Mapper '
                                  'file to visualize a SC.txt file.',

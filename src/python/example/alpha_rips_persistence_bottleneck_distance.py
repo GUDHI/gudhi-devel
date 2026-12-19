@@ -11,7 +11,7 @@
 """
 
 
-__license__ = "GPL v3"  # Because of AlphaComplex and bottleneck_distance
+__license__ = "GPL v3"  # Because of AlphaComplex
 
 
 import argparse

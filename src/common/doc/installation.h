@@ -93,12 +93,6 @@ make doxygen\endverbatim
  * \li \gudhi_example_link{Alpha_complex,alpha_complex_persistence.cpp}
  * \li \gudhi_example_link{Persistent_cohomology,custom_persistence_sort.cpp}
  * \li \gudhi_example_link{Bottleneck_distance,alpha_rips_persistence_bottleneck_distance.cpp}
- * \li \gudhi_example_link{Bottleneck_distance,bottleneck_basic_example.cpp}
- * \li \gudhi_example_link{Bottleneck_distance,bottleneck_distance.cpp}
- * \li \gudhi_example_link{Nerve_GIC,CoordGIC.cpp}
- * \li \gudhi_example_link{Nerve_GIC,FuncGIC.cpp}
- * \li \gudhi_example_link{Nerve_GIC,Nerve.cpp}
- * \li \gudhi_example_link{Nerve_GIC,VoronoiGIC.cpp}
  * \li \gudhi_example_link{Spatial_searching,example_spatial_searching.cpp}
  * \li \gudhi_example_link{Subsampling,example_choose_n_farthest_points.cpp}
  * \li \gudhi_example_link{Subsampling,example_pick_n_random_points.cpp}

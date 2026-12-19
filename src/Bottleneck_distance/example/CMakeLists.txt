@@ -1,8 +1,6 @@
-add_executable_with_targets(bottleneck_basic_example bottleneck_basic_example.cpp CGAL::CGAL TBB::tbb)
+add_executable_with_targets(bottleneck_basic_example bottleneck_basic_example.cpp TBB::tbb)
 
-if (TARGET CGAL::CGAL)  
-  add_test(NAME Bottleneck_distance_example_basic COMMAND $<TARGET_FILE:bottleneck_basic_example>)
-endif ()
+add_test(NAME Bottleneck_distance_example_basic COMMAND $<TARGET_FILE:bottleneck_basic_example>)
 
 add_executable_with_targets(alpha_rips_persistence_bottleneck_distance alpha_rips_persistence_bottleneck_distance.cpp CGAL::CGAL Eigen3::Eigen Boost::program_options TBB::tbb)
 

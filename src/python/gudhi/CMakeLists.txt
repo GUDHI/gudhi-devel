@@ -36,7 +36,7 @@ nanobind_add_module_with_targets(_reader_utils_ext _reader_utils.cc)
 nanobind_add_module_with_targets(_witness_complex_ext _witness_complex.cc TARGETS TBB::tbb)
 nanobind_add_module_with_targets(_strong_witness_complex_ext _strong_witness_complex.cc TARGETS TBB::tbb)
 nanobind_add_module_with_targets(_hera_ext _hera.cc)
-nanobind_add_module_with_targets(_bottleneck_ext _bottleneck.cc TARGETS CGAL::CGAL TBB::tbb)
+nanobind_add_module_with_targets(_bottleneck_ext _bottleneck.cc TARGETS TBB::tbb)
 # delaunay complex is split in several files to avoid to much memory consumption during compilation
 nanobind_add_module_with_targets(_delaunay_complex_ext _delaunay_complex.cc _delaunay_complex_2d.cc _delaunay_complex_3d.cc _delaunay_complex_dyn.cc TARGETS Eigen3::Eigen CGAL::CGAL TBB::tbb)
 nanobind_add_module_with_targets(_tangential_complex_ext _tangential_complex.cc TARGETS Eigen3::Eigen CGAL::CGAL TBB::tbb)

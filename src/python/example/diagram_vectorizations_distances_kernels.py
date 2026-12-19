@@ -10,7 +10,7 @@
       - YYYY/MM Author: Description of the modification
 """
 
-__license__ = "GPL v3"  # Because of BottleneckDistance
+__license__ = "MIT"
 
 
 import matplotlib.pyplot as plt
@@ -36,6 +36,7 @@ from gudhi.representations import (
     SlicedWassersteinKernel,
     PersistenceFisherKernel,
     WassersteinDistance,
+    BottleneckDistance,
 )
 
 
@@ -143,13 +144,8 @@ except ImportError:
 W = WassersteinDistance(order=2, internal_p=2, mode="hera", delta=0.0001)
 print("Wasserstein distance (hera) is " + str(W(D1, D2)))
 
-try:
-    from gudhi.representations import BottleneckDistance
-
-    W = BottleneckDistance(e=0.001)
-    print("Bottleneck distance is " + str(W(D1, D2)))
-except ImportError:
-    print("BottleneckDistance is not available, you may be missing CGAL.")
+W = BottleneckDistance(e=0.001)
+print("Bottleneck distance is " + str(W(D1, D2)))
 
 PF = PersistenceFisherKernel(bandwidth_fisher=1.0, bandwidth=1.0)
 print("PF kernel is " + str(PF(D1, D2)))

@@ -116,3 +116,69 @@ def test_invalid_format_bottleneck():
 
     with pytest.raises(TypeError):
         gudhi.hera.bottleneck_distance(diag2, diag2, 0)
+
+
+def test_native_bottleneck_rounding():
+    # The rounded difference fits in the closed ball even though
+    # 1 - (1 - 0.3) is greater than 0.3. Force a split in the search tree.
+    a = [(1., 101. * i) for i in range(1, 12)]
+    b = [(0.3, y) for _, y in a]
+    for e in (0, None):
+        assert gudhi.bottleneck_distance(a, b, e) == gudhi.bottleneck_distance(b, a, e) == 0.7
+
+
+def test_native_bottleneck_tolerances():
+    import math
+    import sys
+
+    distance = gudhi.bottleneck_distance
+    a = [(0., 13.), (100., 116.)]
+    b = [(6., 7.), (100., 116.)]
+    assert distance(a, b, delta=0) == distance(a, b, 0) == 6.
+    for e, delta in [(None, 0.01), (0., 0.1), (1., 0.01), (1., None)]:
+        for x, y in [(a, b), (b, a)]:
+            answer = distance(x, y, e, delta=delta)
+            assert abs(answer - 6.) <= (e or 0.) + (delta or 0.) * min(answer, 6.) + 1e-14
+
+    assert distance(a, a[::-1], delta=0.1) == 0.
+    assert distance(a, [(2., math.inf)], delta=0.1) == math.inf
+    tiny = [(0., sys.float_info.min)]
+    assert distance(tiny, []) == 0.
+    for delta in (0., 0.01):
+        assert distance(tiny, [], delta=delta) == sys.float_info.min / 2
+
+    with pytest.raises(TypeError):
+        distance(a, b, 0., 0.01)
+    for invalid in (-0.01, math.nan, math.inf):
+        with pytest.raises(ValueError):
+            distance(a, b, delta=invalid)
+        with pytest.raises(ValueError):
+            distance(a, b, e=invalid)
+
+
+def test_native_bottleneck_pair():
+    import math
+    import sys
+
+    import numpy as np
+
+    distance = gudhi.bottleneck_distance
+    a = np.array([[0., 10.], [1., 1.]])[::-1]
+    b = [(5., 6.), (2., 2.), (1., 10.)]
+    assert distance(a, b, return_pair=True) == (1., (1, 2))
+    assert distance(a.astype(np.float32), np.asarray(b, dtype=">f8"), return_pair=True) == (1., (1, 2))
+    assert distance(b, a, 0, delta=0, return_pair=True) == (1., (2, 1))
+    assert distance(a, [], return_pair=True) == (5., (1, -1))
+    assert distance([], a, return_pair=True) == (5., (-1, 1))
+    assert distance([], [], return_pair=True) == (0., None)
+    assert distance(a, a, return_pair=True) == (0., None)
+    assert distance(a, [(2., math.inf)], return_pair=True) == (math.inf, None)
+    assert distance([(0., sys.float_info.min)], [], return_pair=True) == (sys.float_info.min / 2, (0, -1))
+
+    # Tied edges may give different answers in the two directions.
+    d, pair = distance([(0., 2.)], [(1., 3.)], return_pair=True)
+    assert d == 1.
+    assert pair in [(0, 0), (0, -1), (-1, 0)]
+    for kwargs in ({"e": 0.1}, {"delta": 0.1}, {"e": 0., "delta": 0.1}, {"e": sys.float_info.min}):
+        with pytest.raises(ValueError):
+            distance(a, b, return_pair=True, **kwargs)

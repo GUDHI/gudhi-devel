@@ -8,7 +8,7 @@
 #   - 2025/03 Hannah Schreiber: Use nanobind instead of Cython for python bindings.
 #   - YYYY/MM Author: Description of the modification
 
-__license__ = "GPL v3"
+__license__ = "MIT"
 
 import errno
 import os

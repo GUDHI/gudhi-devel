@@ -26,18 +26,45 @@ namespace persistence_diagram {
  * 
  * The bottleneck distance measures the similarity between two persistence diagrams. It is the shortest distance b for
  * which there exists a perfect matching between the points of the two diagrams (completed with all the points on the
- * diagonal in order to ignore cardinality mismatchs) such that any couple of matched points are at distance at most b,
+ * diagonal in order to ignore cardinality mismatches) such that any couple of matched points are at distance at most b,
  * where the distance between points is the sup norm in \f$\mathbb{R}^2\f$ (not the Euclidean distance).
  *
  * \image html perturb_pd.png On this picture, the red edges represent the matching. The bottleneck distance is the length of the longest edge.
  *
- * This implementation is based on ideas from "Geometry Helps in Bottleneck Matching and Related Problems"
- * \cite DBLP:journals/algorithmica/EfratIK01. Another relevant publication, although it was not used is
- * "Geometry Helps to Compare Persistence Diagrams" \cite Kerber:2017:GHC:3047249.3064175.
- * 
+ * \section bottleneckalgorithm Algorithm
+ *
+ * An interval can be matched to the diagonal at a cost of half its persistence.
+ * At a given radius only points with a higher deletion cost need a partner.
+ * We adapt the bottleneck augmenting paths of Derigs and Zimmermann
+ * \cite DerigsZimmermann1978 to process points of both diagrams in decreasing
+ * order of deletion cost. An alternating path can end at a free point or
+ * release a partner that is still optional. When a search fails, the cheapest
+ * edge leaving the alternating tree gives a lower bound, capped at the cost
+ * of deleting the current point.
+ *
+ * For large alternating trees it can be faster to find several paths at once.
+ * After a bounded amount of work we continue from the current matching and
+ * distance bounds with a geometric threshold search, using ideas from
+ * \cite DBLP:journals/algorithmica/EfratIK01 and \cite Kerber:2017:GHC:3047249.3064175.
+ * Both searches use k-d trees and avoid storing the matrix of pairwise
+ * distances. The incremental search reuses a fixed tree for each diagram,
+ * temporarily marking visited points. The threshold search builds trees
+ * for subsets of points and removes each neighbor as it is found.
+ *
  * \section bottleneckdistanceprecision Distance computation
  *
- * The following example explains how the distance is computed:
+ * Pass zero as the third argument for an exact computation with double-precision edge weights.
+ * The default absolute tolerance is the smallest positive normal double.
+ * A fourth argument specifies a relative tolerance. For example,
+ * \c bottleneck_distance(diag1,diag2,0.,0.01) allows a factor of 1.01 in either direction
+ * and returns zero for diagrams at distance zero.
+ *
+ * With both tolerances, an estimate \f$x\f$ of the distance \f$D\f$ satisfies
+ * \f$|x-D| \le e + \delta \min(x,D)\f$ up to rounding error. Only the absolute tolerance
+ * \f$e\f$ allows discarding intervals with persistence at most \f$e\f$ before matching.
+ * Different orders of the input may give different estimates within these bounds.
+ *
+ * The following example computes the distance to the diagonal.
  *
  * \code{.cpp}
 #include <gudhi/Bottleneck.h>
@@ -61,15 +88,30 @@ int main() {
  *
  * \image html bottleneck_distance_example.png The point (0, 13) is at distance 6.5 from the diagonal and more specifically from the point (6.5, 6.5)
  *
+ * \section bottleneckpair A pair realizing the distance
+ *
+ * To obtain one longest edge of an optimal matching, use
+ * \c bottleneck_distance_with_pair. It computes the exact distance.
+ *
+ * \code{.cpp}
+ * auto [distance, pair] = Gudhi::persistence_diagram::bottleneck_distance_with_pair(diag1, diag2);
+ * if (pair) {
+ *   auto [i, j] = *pair;
+ *   // In the example above, i == -1 and j == 0.
+ * }
+ * \endcode
+ *
+ * The indices count from zero in the original diagrams. An index of -1
+ * denotes the diagonal. The optional pair is empty for zero or infinite
+ * distance. If several pairs qualify, the choice may depend on input order.
+ *
  * \section bottleneckbasicexample Basic example
  *
  * This other example computes the bottleneck distance from 2 persistence diagrams:
  * \include bottleneck_basic_example.cpp
  *
- * \code
-    Bottleneck distance = 0.75
-    Approx bottleneck distance = 0.808176
- * \endcode
+ * The distance is 0.75. The second call allows an absolute error of 0.1
+ * and the third allows a factor of 1.01 in either direction.
 
  */
 /** @} */  // end defgroup bottleneck_distance

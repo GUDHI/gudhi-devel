@@ -321,15 +321,14 @@ if (TARGET CGAL::CGAL AND TARGET Eigen3::Eigen)
            --no-diagram -f ${CMAKE_SOURCE_DIR}/data/points/tore3D_300.off -a 1.0 -n 20 -d 2)
 
 endif (TARGET CGAL::CGAL AND TARGET Eigen3::Eigen)
-if (TARGET CGAL::CGAL)
-  # Bottleneck
-  add_test(NAME bottleneck_basic_example_py_test
-           WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-           COMMAND ${CMAKE_COMMAND} -E env "${GUDHI_PYTHON_PATH_ENV}"
-           ${Python_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/example/bottleneck_basic_example.py")
 
-  add_gudhi_py_test(test_bottleneck_distance)
-endif (TARGET CGAL::CGAL)
+# Bottleneck
+add_test(NAME bottleneck_basic_example_py_test
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+         COMMAND ${CMAKE_COMMAND} -E env "${GUDHI_PYTHON_PATH_ENV}"
+         ${Python_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/example/bottleneck_basic_example.py")
+
+add_gudhi_py_test(test_bottleneck_distance)
 
 # Cover complex
 file(COPY ${CMAKE_SOURCE_DIR}/data/points/human.off DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/)
@@ -478,7 +477,7 @@ if(POT_FOUND)
 endif()
 
 # Representations
-if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND POT_FOUND AND TARGET CGAL::CGAL)
+if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND POT_FOUND)
   add_gudhi_py_test(test_representations)
 endif()
 
