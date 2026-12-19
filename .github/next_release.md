@@ -11,11 +11,7 @@ Below is a list of changes:
      - **...**
 
 - Bottleneck distance [C++](https://gudhi.inria.fr/doc/latest/group__bottleneck__distance.html) and [Python](https://gudhi.inria.fr/python/latest/bottleneck_distance_user.html)
-     - Fix rounding errors that could make the native distance asymmetric and account for filtering in the additive error bound.
-     - Speed up matching and avoid quadratic storage for exact computations.
-     - Remove the CGAL dependency and its GPL requirement from the native bottleneck distance and cover complexes.
-     - Add an optional relative tolerance `delta`, which can be combined with the absolute tolerance `e`.
-     - Return a pair realizing the exact distance with `bottleneck_distance_with_pair` in C++ or `return_pair=True` in Python.
+     - Fix wrong results, speed up, remove CGAL (GPL) dependency, add relative tolerance, return pair realizing the distance.
 
 - Simplex tree [`[Python`](https://gudhi.inria.fr/python/latest/simplex_tree_ref.html)
      - `expansion_with_blocker` is deprecated. Please consider using `expansion_with_blockers`.
