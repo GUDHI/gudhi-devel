@@ -1,0 +1,4 @@
+include(GUDHI_wasserstein)
+add_executable(Wasserstein_distance_example_basic example_wasserstein_distance.cpp)
+gudhi_wasserstein_rounding(Wasserstein_distance_example_basic)
+add_test(NAME Wasserstein_distance_example_basic COMMAND $<TARGET_FILE:Wasserstein_distance_example_basic>)

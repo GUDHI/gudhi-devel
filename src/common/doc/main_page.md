@@ -465,6 +465,31 @@
   </tr>
 </table>
 
+### Wasserstein distance
+
+<table>
+  <tr>
+    <td width="35%" rowspan=2>
+      \image html "perturb_pd.png"
+    </td>
+    <td width="50%">
+    GUDHI computes Wasserstein distance bounds and optional matchings
+    between persistence diagrams for any finite order \f$q\geq 1\f$.
+    The sparse solver adapts the method of Genest and Coeurjolly
+    \cite genest2026scalable.
+    </td>
+    <td width="15%">
+      <b>Introduced in:</b> GUDHI 3.14.0<br>
+      <b>License:</b> MIT<br>
+    </td>
+  </tr>
+  <tr>
+    <td colspan=2 height="25">
+      <b>User manual:</b> \ref wasserstein_distance
+    </td>
+  </tr>
+</table>
+
 ### Persistence representations
 
 <table>

@@ -10,141 +10,167 @@
 __license__ = "MIT"
 
 
-import numpy as np
+import math
 import warnings
+from itertools import chain
 
-from gudhi.wasserstein import wasserstein_distance
+import numpy as np
+
+from . import wasserstein_distance
 
 
-def _mean(x, m):
-    """
-    :param x: a list of 2D-points, off diagonal, x_0... x_{k-1}
-    :param m: total amount of points taken into account, that is we have (m-k) copies of diagonal
-    :returns: the weighted mean of x with (m-k) copies of the diagonal
-    """
-    k = len(x)
-    if k > 0:
-        w = np.mean(x, axis=0)
-        w_delta = (w[0] + w[1]) / 2 * np.ones(2)
-        return (k * w + (m - k) * w_delta) / m
-    else:
-        return np.array([0, 0])
+def _diagram(points):
+    d = np.asarray(points, dtype=float)
+    if d.shape == (0,):
+        return d.reshape(0, 2)
+    if d.ndim != 2 or d.shape[1] != 2 or not np.isfinite(d).all() or np.any(d[:, 0] > d[:, 1]):
+        raise ValueError("Expected a finite diagram of shape (n, 2) with birth <= death")
+    return d
+
+
+def _match(y, d):
+    return wasserstein_distance(y, d, order=2, internal_p=2, matching=True, refine=True, delta=1e-8)
+
+
+def _normalize(diagrams):
+    # Avoid rounding centers to a coarse grid at every iteration when
+    # all coordinates share a large offset. Subtraction is exact for
+    # numbers of the same sign within a factor of two (Sterbenz's lemma).
+    low = min((float(d[:, 0].min()) for d in diagrams if len(d)), default=0.0)
+    high = max((float(d[:, 1].max()) for d in diagrams if len(d)), default=0.0)
+    origin = 0.0
+    if low >= high / 2:
+        origin = low
+    elif high <= low / 2:
+        origin = high
+    if origin:
+        diagrams = [d - origin for d in diagrams]
+
+    # Keep sums and squared residuals in range. Reject any loss of input
+    # coordinates when scaling all diagrams by the same power of two.
+    exponent = math.frexp(max(high - origin, origin - low))[1]
+    if abs(exponent) <= 400:
+        return diagrams, origin, 0
+    scaled = [np.ldexp(d, -exponent) for d in diagrams]
+    for d, s in zip(diagrams, scaled):
+        if not np.array_equal(np.ldexp(s, exponent), d):
+            raise ValueError("Barycenter coordinate range too wide to rescale")
+    return scaled, origin, exponent
+
+
+def _update(diagrams, points, y):
+    """Propose a grouping, its minimizing centers and its squared cost terms."""
+    m = len(diagrams)
+    groups = np.empty(len(points), dtype=np.intp)
+    start, size = 0, len(y)
+    for d in diagrams:
+        _, pairs = _match(y, d)
+        i, j = pairs.T
+        real = j >= 0
+        # Each input point belongs to one group. An input matched to
+        # the diagonal starts its own group, in input order.
+        ids = groups[start : start + len(d)]
+        ids[j[real]] = i[real]
+        alone = ids < 0
+        count = np.count_nonzero(alone)
+        ids[alone] = np.arange(size, size + count)
+        size += count
+        start += len(d)
+
+    counts = np.bincount(groups, minlength=size)
+    active = counts > 0
+    # Compact away centers that lost every observation.
+    index = np.cumsum(active)[groups] - 1
+    k = counts[active]
+
+    def average(values):
+        sums = np.column_stack([np.bincount(index, weights=c) for c in values.T])
+        return sums / k[:, None]
+
+    # Correct for rounding in the sums, in particular when a group
+    # contains many copies of one point far from the origin.
+    mean = average(points)
+    mean += average(points - mean[index])
+    # The m-k missing observations move the mean towards its projection
+    # on the diagonal, leaving a fully observed group unchanged.
+    shift = (mean[:, 1] - mean[:, 0]) * ((m - k) / (2 * m))
+    new = np.column_stack((mean[:, 0] + shift, mean[:, 1] - shift))
+
+    error = points - new[index]
+    squared = np.einsum("ij,ij->i", error, error)
+    deleted = (m - k) * 0.5 * (new[:, 1] - new[:, 0]) ** 2
+    return new, np.concatenate((squared, deleted))
 
 
 def lagrangian_barycenter(pdiagset, init=None, verbose=False):
+    """Estimate a barycenter for the squared Euclidean Wasserstein distance.
+
+    :param pdiagset: Sequence of finite persistence diagrams, each of shape
+        (n, 2). Diagonal points have no effect on the estimate.
+    :param init: Initial diagram or integer index into pdiagset. The default
+        selects a random diagram from pdiagset.
+    :param verbose: If true, return (Y, log) with diagnostics.
+    :returns: The estimated diagram Y, or None for an empty sequence.
+        The iteration uses approximate matchings and stops when the centers
+        are unchanged or a move fails to decrease the cost of the grouping.
+        The result depends on initialization and tie choices.
+
+        The optional log contains the following entries.
+
+        - ``groupings`` gives one array of pairs (i, j) per input diagram.
+          Index i refers to Y and j to the original input. The diagonal is -1.
+        - ``energy`` is the mean distance, retained for compatibility.
+        - ``squared_energy`` is the mean squared distance (Fréchet energy).
+          Both values use the returned distance upper bounds.
+        - ``nb_iter`` counts iterations, including the final proposal.
+        - ``converged`` is true for unchanged centers and false for a rejected move.
+          Centers are compared before rounding back to the original coordinates.
     """
-    :param pdiagset: a list of ``numpy.array`` of shape `(n x 2)` (`n` can variate), encoding a set of persistence
-        diagrams with only finite coordinates.
-    :param init: The initial value for barycenter estimate.
-        If ``None``, init is made on a random diagram from the dataset.
-        Otherwise, it can be an ``int`` (then initialization is made on ``pdiagset[init]``)
-        or a `(n x 2)` ``numpy.array`` encoding a persistence diagram with `n` points.
-    :type init: ``int``, or (n x 2) ``np.array``
-    :param verbose: if ``True``, returns additional information about the barycenter.
-    :type verbose: boolean
-    :returns: If not verbose (default), a ``numpy.array`` encoding the barycenter estimate of pdiagset
-        (local minimum of the energy function).
-        If ``pdiagset`` is empty, returns ``None``.
-        If verbose, returns a couple ``(Y, log)`` where ``Y`` is the barycenter estimate,
-        and ``log`` is a ``dict`` that contains additional information:
-
-        - `"groupings"`, a list of list of pairs ``(i,j)``. Namely, ``G[k] = [...(i, j)...]``, where ``(i,j)``
-          indicates that `pdiagset[k][i]` is matched to ``Y[j]`` if ``i = -1`` or ``j = -1``, it means they represent
-          the diagonal.
-
-        - `"energy"`, ``float`` representing the Frechet energy value obtained. It is the mean of squared distances of
-          observations to the output.
-
-        - `"nb_iter"`, ``int`` number of iterations performed before convergence of the algorithm.
-    """
-    X = pdiagset  # to shorten notations, not a copy
-    m = len(X)  # number of diagrams we are averaging
-    if m == 0:
+    if len(pdiagset) == 0:
         warnings.warn("Computing barycenter of empty diag set. Returns None.")
         return None
 
-    # Initialisation of barycenter
+    data = [_diagram(d) for d in pdiagset]
     if init is None:
-        i0 = np.random.randint(m)  # Index of first state for the barycenter
-        Y = X[i0].copy()
-    else:
-        if isinstance(init, int):
-            Y = X[init].copy()
-        else:
-            Y = init.copy()
+        init = np.random.randint(len(data))
+    initial = data[init] if isinstance(init, (int, np.integer)) else _diagram(init)
+    y = initial[initial[:, 1] > initial[:, 0]]
+    diagrams = [d[d[:, 1] > d[:, 0]] for d in data]
 
+    diagrams, origin, exponent = _normalize(diagrams + [y])
+    y = diagrams.pop()
+    points = np.concatenate(diagrams)
+    previous = None
     nb_iter = 0
-
-    converged = False  # stopping criterion
-    while not converged:
+    while True:
         nb_iter += 1
-        K = len(Y)  # current nb of points in Y (some might be on diagonal)
-        G = np.full((K, m), -1, dtype=int)  # will store for each j, the (index)
-        # point matched in each other diagram
-        # (might be the diagonal).
-        # that is G[j, i] = k <=> y_j is matched to
-        # x_k in the diagram i-th diagram X[i]
-        updated_points = np.zeros((K, 2))  # will store the new positions of
-        # the points of Y.
-        # If points disappear, there thrown
-        # on [0,0] by default.
-        new_created_points = []  # will store potential new points.
+        new, terms = _update(diagrams, points, y)
+        converged = np.array_equal(new, y)
+        if converged:
+            break
+        # Finite groupings and strict descent exclude cycles, including
+        # repeated deletion and creation. Compare the signed terms together
+        # so a large unchanged group cannot hide a small improvement.
+        if previous is not None and math.fsum(chain(terms, -previous)) >= 0:
+            break
+        y, previous = new, terms
 
-        # Step 1 : compute optimal matching (Y, X_i) for each X_i
-        #          and create new points in Y if needed
-        for i in range(m):
-            _, indices = wasserstein_distance(
-                Y, X[i], matching=True, order=2.0, internal_p=2.0
-            )
-            for y_j, x_i_j in indices:
-                if y_j >= 0:  # we matched an off diagonal point to x_i_j...
-                    if x_i_j >= 0:  # ...which is also an off-diagonal point.
-                        G[y_j, i] = x_i_j
-                    else:  # ...which is a diagonal point
-                        G[y_j, i] = -1  # -1 stands for the diagonal (mask)
-                else:  # We matched a diagonal point to x_i_j...
-                    if x_i_j >= 0:  # which is a off-diag point !
-                        # need to create new point in Y
-                        new_y = _mean(np.array([X[i][x_i_j]]), m)
-                        # Average this point with (m-1) copies of Delta
-                        new_created_points.append(new_y)
-
-        # Step 2 : Update current point position thanks to groupings computed
-        to_delete = []
-        for j in range(K):
-            matched_points = [X[i][G[j, i]] for i in range(m) if G[j, i] > -1]
-            new_y_j = _mean(matched_points, m)
-            if not np.array_equal(new_y_j, np.array([0, 0])):
-                updated_points[j] = new_y_j
-            else:  # this points is no longer of any use.
-                to_delete.append(j)
-        # we remove the point to be deleted now.
-        updated_points = np.delete(updated_points, to_delete, axis=0)
-
-        # we cannot converge if there have been new created points.
-        if new_created_points:
-            Y = np.concatenate((updated_points, new_created_points))
-        else:
-            # Step 3 : we check convergence
-            if np.array_equal(updated_points, Y):
-                converged = True
-            Y = updated_points
-
-    if verbose:
-        groupings = []
-        energy = 0
-        log = {}
-        for i in range(m):
-            cost, edges = wasserstein_distance(
-                Y, X[i], matching=True, order=2.0, internal_p=2.0
-            )
-            groupings.append(edges)
-            energy += cost
-            log["groupings"] = groupings
-        energy = energy / m
-        log["energy"] = energy
-        log["nb_iter"] = nb_iter
-
-        return Y, log
-    else:
-        return Y
+    if exponent:
+        y = np.ldexp(y, exponent)
+    if origin:
+        y = y + origin
+    # A short bar can round onto the diagonal in the original coordinates.
+    y = y[y[:, 0] != y[:, 1]]
+    if not verbose:
+        return y
+    distances, groupings = zip(*(_match(y, d) for d in data))
+    # An individual square or the sum can overflow even if the mean fits.
+    scale = max(distances) or 1.0
+    normalized = [d / scale for d in distances]
+    return y, {
+        "groupings": list(groupings),
+        "energy": math.fsum(normalized) / len(data) * scale,
+        "squared_energy": math.fsum(d * d for d in normalized) / len(data) * scale * scale,
+        "nb_iter": nb_iter,
+        "converged": converged,
+    }

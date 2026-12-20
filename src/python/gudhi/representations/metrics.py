@@ -11,12 +11,15 @@
 __license__ = "GPL v3"
 
 
+from functools import partial
+
 import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.metrics import pairwise_distances
 from joblib import Parallel, delayed
 import warnings
 
+from gudhi.wasserstein import pot_wasserstein_distance, wasserstein_distance
 from gudhi.hera import wasserstein_distance as hera_wasserstein_distance
 from .preprocessing import Padding
 
@@ -184,9 +187,14 @@ def _sklearn_wrapper(metric, X, Y, **kwargs):
     return flat_metric
 
 
+# Keep the matrix tolerance independent of the standalone function's default.
+_matrix_wasserstein = partial(wasserstein_distance, delta=0.01)
+
 PAIRWISE_DISTANCE_FUNCTIONS = {
-    "wasserstein": hera_wasserstein_distance,
+    "wasserstein": _matrix_wasserstein,
+    "gudhi_wasserstein": _matrix_wasserstein,
     "hera_wasserstein": hera_wasserstein_distance,
+    "pot_wasserstein": pot_wasserstein_distance,
     "persistence_fisher": _persistence_fisher_distance,
 }
 
@@ -200,7 +208,13 @@ def pairwise_persistence_diagram_distances(
     Parameters:
         X (list of n numpy arrays of shape (numx2)): first list of persistence diagrams.
         Y (list of m numpy arrays of shape (numx2)): second list of persistence diagrams (optional). If None, pairwise distances are computed from the first list only.
-        metric: distance to use. It can be either a string ("sliced_wasserstein", "wasserstein", "hera_wasserstein" (Wasserstein distance computed with Hera---note that Hera is also used for the default option "wasserstein"), "pot_wasserstein" (Wasserstein distance computed with POT), "bottleneck", "persistence_fisher") or a function taking two numpy arrays of shape (nx2) and (mx2) as inputs. If it is a function, make sure that it is symmetric and that it outputs 0 if called on the same two arrays.
+        metric: one of "bottleneck", "persistence_fisher", "sliced_wasserstein",
+            "wasserstein" (also "gudhi_wasserstein"), "hera_wasserstein",
+            or "pot_wasserstein". The "wasserstein" metric uses
+            :func:`gudhi.wasserstein.wasserstein_distance` with ``delta=0.01``
+            by default. Pass ``delta`` to change this relative tolerance.
+            A callable must take two diagram arrays, be symmetric, and return
+            zero for identical inputs.
         n_jobs (int): number of jobs to use for the computation. This uses joblib.Parallel(prefer="threads"), so metrics that do not release the GIL may not scale unless run inside a `joblib.parallel_backend <https://joblib.readthedocs.io/en/stable/generated/joblib.parallel_backend.html>`_ block.
         **kwargs: optional keyword parameters. Any further parameters are passed directly to the distance function. See the docs of the various distance classes in this module.
 
@@ -223,23 +237,6 @@ def pairwise_persistence_diagram_distances(
             )
         except ImportError:
             print("Gudhi built without CGAL")
-            raise
-    elif metric == "pot_wasserstein":
-        try:
-            from gudhi.wasserstein import wasserstein_distance as pot_wasserstein_distance
-
-            return _pairwise(
-                pairwise_distances,
-                True,
-                XX,
-                YY,
-                metric=_sklearn_wrapper(pot_wasserstein_distance, X, Y, **kwargs),
-                n_jobs=n_jobs,
-            )
-        except ImportError:
-            print(
-                "POT (Python Optimal Transport) is not installed. Please install POT or use metric='wasserstein' or metric='hera_wasserstein'"
-            )
             raise
     elif metric == "sliced_wasserstein":
         Xproj = _compute_persistence_diagram_projections(X, **kwargs)
@@ -480,15 +477,19 @@ class WassersteinDistance(BaseEstimator, TransformerMixin):
     This is a class for computing the Wasserstein distance matrix from a list of persistence diagrams.
     """
 
-    def __init__(self, order=1, internal_p=np.inf, mode="hera", delta=0.01, n_jobs=None):
+    def __init__(self, order=1, internal_p=np.inf, mode="gudhi", delta=0.01, n_jobs=None):
         """
         Constructor for the WassersteinDistance class.
 
         Parameters:
-            order (int): exponent for Wasserstein, default value is 1., see :func:`gudhi.wasserstein.wasserstein_distance`.
-            internal_p (int): ground metric on the (upper-half) plane (i.e. norm l_p in R^2), default value is `np.inf`, see :func:`gudhi.wasserstein.wasserstein_distance`.
-            mode (str): method for computing Wasserstein distance. Either "pot" or "hera". Default set to "hera".
-            delta (float): relative error 1+delta. Used only if mode == "hera".
+            order (float): Wasserstein exponent, at least 1. Defaults to 1.
+            internal_p (float): exponent of the ground norm. Defaults to ``np.inf``.
+            mode (str): "gudhi" (default) uses :func:`gudhi.wasserstein.wasserstein_distance`.
+                Use "hera" or "pot" to select the corresponding library.
+            delta (float): positive relative tolerance for "hera" and "gudhi".
+                The default 0.01 allows a factor of 1.01 on the distance.
+                For "gudhi", ``np.inf`` accepts any valid bounds.
+                Ignored for "pot".
             n_jobs (int): number of jobs to use for the computation. See :func:`pairwise_persistence_diagram_distances` for details.
         """
         self.order, self.internal_p, self.mode = order, internal_p, mode
@@ -503,12 +504,20 @@ class WassersteinDistance(BaseEstimator, TransformerMixin):
             X (list of n x 2 numpy arrays): input persistence diagrams.
             y (n x 1 array): persistence diagram labels (unused).
         """
-        if self.mode not in ("pot", "hera"):
-            raise NameError(
-                "Unknown mode. Current available values for mode are 'hera' and 'pot'"
-            )
+        self._metric_name()
         self.diagrams_ = X
         return self
+
+    def _metric_name(self):
+        if self.mode not in ("gudhi", "hera", "pot"):
+            raise NameError("Unknown mode. Available modes are 'gudhi', 'hera' and 'pot'")
+        return self.mode + "_wasserstein"
+
+    def _metric_params(self):
+        params = dict(order=self.order, internal_p=self.internal_p)
+        if self.mode != "pot":
+            params["delta"] = self.delta
+        return params
 
     def transform(self, X):
         """
@@ -518,29 +527,12 @@ class WassersteinDistance(BaseEstimator, TransformerMixin):
             X (list of n x 2 numpy arrays): input persistence diagrams.
 
         Returns:
-            numpy array of shape (number of diagrams in **diagrams**) x (number of diagrams in X): matrix of pairwise Wasserstein distances.
+            numpy array: matrix of pairwise Wasserstein distances with shape
+                ``(len(X), len(self.diagrams_))``.
         """
-        if self.mode == "hera":
-            Xfit = pairwise_persistence_diagram_distances(
-                X,
-                self.diagrams_,
-                metric="hera_wasserstein",
-                order=self.order,
-                internal_p=self.internal_p,
-                delta=self.delta,
-                n_jobs=self.n_jobs,
-            )
-        else:
-            Xfit = pairwise_persistence_diagram_distances(
-                X,
-                self.diagrams_,
-                metric="pot_wasserstein",
-                order=self.order,
-                internal_p=self.internal_p,
-                matching=False,
-                n_jobs=self.n_jobs,
-            )
-        return Xfit
+        return pairwise_persistence_diagram_distances(
+            X, self.diagrams_, metric=self._metric_name(), n_jobs=self.n_jobs, **self._metric_params()
+        )
 
     def __call__(self, diag1, diag2):
         """
@@ -553,23 +545,4 @@ class WassersteinDistance(BaseEstimator, TransformerMixin):
         Returns:
             float: Wasserstein distance.
         """
-        if self.mode == "hera":
-            return hera_wasserstein_distance(
-                diag1, diag2, order=self.order, internal_p=self.internal_p, delta=self.delta
-            )
-        elif self.mode == "pot":
-            try:
-                from gudhi.wasserstein import wasserstein_distance as pot_wasserstein_distance
-
-                return pot_wasserstein_distance(
-                    diag1, diag2, order=self.order, internal_p=self.internal_p, matching=False
-                )
-            except ImportError:
-                print(
-                    "POT (Python Optimal Transport) is not installed. Please install POT or use mode='hera'"
-                )
-                raise
-        else:
-            raise NameError(
-                "Unknown mode. Current available values for mode are 'hera' and 'pot'"
-            )
+        return PAIRWISE_DISTANCE_FUNCTIONS[self._metric_name()](diag1, diag2, **self._metric_params())

@@ -466,19 +466,20 @@ add_gudhi_py_test(test_reader_utils)
 add_gudhi_py_test(test_off)
 
 # Wasserstein
+add_gudhi_py_test(test_native_wasserstein)
+add_gudhi_py_test(test_wasserstein_barycenter)
 if(POT_FOUND)
   # EagerPy dependency because of enable_autodiff=True
   if(EAGERPY_FOUND)
     add_gudhi_py_test(test_wasserstein_distance)
   endif()
-  add_gudhi_py_test(test_wasserstein_barycenter)
   if(TORCH_FOUND AND TENSORFLOW_FOUND AND EAGERPY_FOUND)
     add_gudhi_py_test(test_wasserstein_with_tensors)
   endif()
 endif()
 
 # Representations
-if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND POT_FOUND AND TARGET CGAL::CGAL)
+if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND TARGET CGAL::CGAL)
   add_gudhi_py_test(test_representations)
 endif()
 

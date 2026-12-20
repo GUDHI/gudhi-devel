@@ -13,6 +13,12 @@ Below is a list of changes:
 - Simplex tree [`[Python`](https://gudhi.inria.fr/python/latest/simplex_tree_ref.html)
      - `expansion_with_blocker` is deprecated. Please consider using `expansion_with_blockers`.
 
+- Wasserstein distance [C++](https://gudhi.inria.fr/doc/latest/group__wasserstein__distance.html) [Python](https://gudhi.inria.fr/python/latest/wasserstein_distance_user.html)
+     - A new CPU solver based on [Genest and Coeurjolly’s work](https://arxiv.org/abs/2612.22399) provides distance bounds and matchings.
+     - `gudhi.wasserstein.wasserstein_distance` uses it by default (`delta=1e-8`). The POT version is now `gudhi.wasserstein.pot_wasserstein_distance`. Autodiff includes essential intervals by default.
+     - `WassersteinDistance` and the `"wasserstein"` metric default to GUDHI (`delta=0.01`). For Hera use `mode="hera"` or `metric="hera_wasserstein"`.
+     - Barycenters no longer require POT. Matchings and barycenter estimates can change.
+
 - Miscellaneous
      - Reader utilities now require an explicit file path and raise an exception when the file cannot be opened.
      - Minimal doxygen version is now ≥ 1.9.5 (was not fixed).
