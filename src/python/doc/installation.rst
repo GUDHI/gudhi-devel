@@ -373,8 +373,9 @@ explicitly requested, to speed-up queries using a GPU.
 Python Optimal Transport
 ------------------------
 
-The :doc:`Wasserstein distance </wasserstein_distance_user>`
-module requires `POT <https://pythonot.github.io/>`_, a library that provides
+The `POT implementation of the Wasserstein distance <wasserstein_distance_user.html#optimal-transport>`_
+and `Wasserstein barycenters <wasserstein_distance_user.html#barycenters>`_
+require `POT <https://pythonot.github.io/>`_, a library that provides
 several solvers for optimization problems related to Optimal Transport.
 
 PyTorch

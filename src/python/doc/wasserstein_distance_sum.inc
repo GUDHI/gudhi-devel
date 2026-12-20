@@ -2,11 +2,11 @@
    :widths: 30 40 30
 
    +---------------------------------------------------+----------------------------------------------------------------------+-------------------------------------------------------------+
-   | .. figure::                                       | The q-Wasserstein distance measures the similarity between two       | :Authors: Theo Lacombe, Marc Glisse                         |
-   |      ../../doc/Bottleneck_distance/perturb_pd.png | persistence diagrams using the sum of all edges lengths (instead of  |                                                             |
-   |      :figclass: align-center                      | the maximum). It allows to define sophisticated objects such as      | :Since: GUDHI 3.1.0                                         |
-   |                                                   | barycenters of a family of persistence diagrams.                     |                                                             |
-   |                                                   |                                                                      | :License: MIT (POT version), or BSD-3-Clause (Hera version) |
+   | .. figure::                                       | The Wasserstein distance compares persistence diagrams by            | :Authors: Theo Lacombe, Marc Glisse                         |
+   |      ../../doc/Bottleneck_distance/perturb_pd.png | matching points to one another or to the diagonal. GUDHI’s           |                                                             |
+   |      :figclass: align-center                      | sparse solver builds on the work of Genest and Coeurjolly            | :Since: GUDHI 3.1.0                                         |
+   |                                                   | :cite:`genest2026scalable`. You can also compute barycenters.        |                                                             |
+   |                                                   |                                                                      | :License: MIT (GUDHI and POT), BSD-3-Clause (Hera)          |
    +---------------------------------------------------+----------------------------------------------------------------------+-------------------------------------------------------------+
    | * :doc:`wasserstein_distance_user`                                                                                                                                                     |
    +----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+

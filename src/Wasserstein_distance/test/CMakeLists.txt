@@ -1,0 +1,5 @@
+include(GUDHI_boost_test)
+include(GUDHI_wasserstein)
+add_executable(Wasserstein_distance_test_unit wasserstein_unit_test.cpp)
+gudhi_wasserstein_rounding(Wasserstein_distance_test_unit)
+gudhi_add_boost_test(Wasserstein_distance_test_unit)

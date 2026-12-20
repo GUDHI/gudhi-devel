@@ -134,6 +134,9 @@ print("SW distance is " + str(sW(D1, D2)))
 SW = SlicedWassersteinKernel(num_directions=100, bandwidth=1.0)
 print("SW kernel is " + str(SW(D1, D2)))
 
+W = WassersteinDistance(order=2, internal_p=2)
+print("Wasserstein distance (GUDHI) is " + str(W(D1, D2)))
+
 try:
     W = WassersteinDistance(order=2, internal_p=2, mode="pot")
     print("Wasserstein distance (POT) is " + str(W(D1, D2)))

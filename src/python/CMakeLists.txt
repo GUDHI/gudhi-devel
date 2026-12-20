@@ -466,6 +466,7 @@ add_gudhi_py_test(test_reader_utils)
 add_gudhi_py_test(test_off)
 
 # Wasserstein
+add_gudhi_py_test(test_native_wasserstein)
 if(POT_FOUND)
   # EagerPy dependency because of enable_autodiff=True
   if(EAGERPY_FOUND)
@@ -478,7 +479,7 @@ if(POT_FOUND)
 endif()
 
 # Representations
-if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND POT_FOUND AND TARGET CGAL::CGAL)
+if(SCIKIT-LEARN_FOUND AND MATPLOTLIB_FOUND AND TARGET CGAL::CGAL)
   add_gudhi_py_test(test_representations)
 endif()
 

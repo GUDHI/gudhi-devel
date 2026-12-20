@@ -87,7 +87,17 @@ metrics_dict = {  # (class, metric_kwargs, tolerance_pytest_approx)
     "wasserstein": (
         WassersteinDistance(order=2, internal_p=2, n_jobs=4),
         dict(order=2, internal_p=2, n_jobs=4),
-        dict(rel=1e-3),
+        dict(rel=0.01),
+    ),
+    "hera_wasserstein": (
+        WassersteinDistance(order=2, internal_p=2, mode="hera", n_jobs=4),
+        dict(order=2, internal_p=2, n_jobs=4),
+        dict(rel=0.01),
+    ),
+    "gudhi_wasserstein": (
+        WassersteinDistance(order=2, internal_p=2, mode="gudhi", delta=1e-5, n_jobs=4),
+        dict(order=2, internal_p=2, delta=1e-5, n_jobs=4),
+        dict(rel=1e-5),
     ),
     "sliced_wasserstein": (
         SlicedWassersteinDistance(num_directions=100, n_jobs=4),
@@ -100,6 +110,43 @@ metrics_dict = {  # (class, metric_kwargs, tolerance_pytest_approx)
         dict(abs=1e-5),
     ),
 }
+
+
+def test_wasserstein_defaults():
+    from gudhi.wasserstein import wasserstein_distance
+
+    # The loose and tight tolerances can give different results here.
+    x = np.array([[4., 6.]])
+    y = np.array([[3., 5.], [0., 18.], [1., 17.]])
+    opts = dict(order=2, internal_p=2)
+    estimator = WassersteinDistance(**opts)
+    assert estimator.mode == "gudhi"
+    assert estimator.delta == 0.01
+    expected = wasserstein_distance(x, y, **opts, delta=0.01)
+    assert estimator(x, y) == expected
+    assert estimator.fit([y]).transform([x])[0, 0] == expected
+    for metric in ("wasserstein", "gudhi_wasserstein"):
+        matrix = pairwise_persistence_diagram_distances
+        assert matrix([x], [y], metric=metric, **opts)[0, 0] == expected
+        tight = matrix([x], [y], metric=metric, **opts, delta=1e-8)[0, 0]
+        assert tight == wasserstein_distance(x, y, **opts)
+
+
+def test_pot_wasserstein():
+    pytest.importorskip("ot")
+    from gudhi.wasserstein import pot_wasserstein_distance
+
+    x = np.array([[4., 6.]])
+    y = np.array([[3., 5.], [0., 18.], [1., 17.]])
+    empty = np.empty((0, 2))
+    opts = dict(order=2, internal_p=2)
+    estimator = WassersteinDistance(mode="pot", **opts)
+    assert estimator(empty, empty) == 0.
+    expected = pot_wasserstein_distance(x, y, **opts)
+    assert estimator(x, y) == expected
+    assert estimator.fit([y]).transform([x])[0, 0] == expected
+    matrix = pairwise_persistence_diagram_distances([x], [y], metric="pot_wasserstein", **opts)
+    assert matrix[0, 0] == expected
 
 
 def test_distance_transform_consistency():
@@ -306,7 +353,7 @@ def test_kernel_empty_diagrams():
         == 1.0
     )
     assert WassersteinDistance(mode="hera", delta=0.0001)(empty_diag, empty_diag) == 0.0
-    assert WassersteinDistance(mode="pot")(empty_diag, empty_diag) == 0.0
+    assert WassersteinDistance()(empty_diag, empty_diag) == 0.0
     assert BottleneckDistance(e=0.001)(empty_diag, empty_diag) == 0.0
     assert BottleneckDistance()(empty_diag, empty_diag) == 0.0
 

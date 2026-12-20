@@ -13,14 +13,14 @@
 import numpy as np
 import pytest
 
-from gudhi.wasserstein.wasserstein import (
+from gudhi.wasserstein.pot import (
     _proj_on_diag,
     _finite_part,
     _handle_essential_parts,
     _get_essential_parts,
 )
-from gudhi.wasserstein.wasserstein import _warn_infty
-from gudhi.wasserstein import wasserstein_distance as pot
+from gudhi.wasserstein.pot import _warn_infty
+from gudhi.wasserstein import pot_wasserstein_distance as pot, wasserstein_distance
 from gudhi.hera import wasserstein_distance as hera
 
 
@@ -288,6 +288,18 @@ def pot_wrap(**extra):
         return pot(*kargs, **kwargs, **extra)
 
     return fun
+
+
+def test_wasserstein_distance_native():
+    from functools import partial
+
+    f = partial(wasserstein_distance, refine=True, delta=1e-8)
+    _basic_wasserstein(f, 1e-8)
+    _basic_wasserstein(
+        partial(f, enable_autodiff=True, keep_essential_parts=False),
+        1e-8,
+        test_infinity=False,
+    )
 
 
 def test_wasserstein_distance_pot():
