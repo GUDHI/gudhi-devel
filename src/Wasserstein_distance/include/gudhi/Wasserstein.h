@@ -183,7 +183,7 @@ void dispatch(Parts& a, Parts& b, Problem& problem, double p, Solver method) {
 
 template <class Diagram1, class Diagram2>
 Wasserstein_result compute(const Diagram1& x, const Diagram2& y, double order, double internal_p, double delta,
-                           bool matching, bool refine, Solver method = Solver::automatic) {
+                           bool matching, bool refine, Solver method = Solver::automatic) try {
   Restore_rounding guard;
   initialize_rounding();
   if (!(std::isfinite(order) && order >= 1) || !(internal_p >= 1) || !(delta > 0))
@@ -212,6 +212,11 @@ Wasserstein_result compute(const Diagram1& x, const Diagram2& y, double order, d
   else
     dispatch<2>(a, b, problem, internal_p, method);
   return std::move(problem.result);
+} catch (...) {
+  // On Windows x64, leaving a catch block can reinstate the rounding mode
+  // from the throw site. Rethrow after the guard restores the caller's
+  // environment so that the rethrow captures the correct mode.
+  throw;
 }
 
 }  // namespace wasserstein_detail
