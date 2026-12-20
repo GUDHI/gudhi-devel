@@ -91,6 +91,13 @@ BOOST_AUTO_TEST_CASE(subnormal_distance) {
   auto r = wasserstein_distance_with_bounds(Diagram{{0, h}}, Diagram{}, 1, 1);
   BOOST_CHECK_EQUAL(r.lower_bound, h);
   BOOST_CHECK_EQUAL(r.upper_bound, h);
+
+  // With the infinity norm, deletion costs 1.5 times the smallest
+  // subnormal. Rescaling the bounds must round in opposite directions.
+  constexpr double u = 0x1p-1074;
+  auto tiny = wasserstein_distance_with_bounds(Diagram{{0, 3 * u}}, Diagram{}, 1, infinity, 1.);
+  BOOST_CHECK_EQUAL(tiny.lower_bound, u);
+  BOOST_CHECK_EQUAL(tiny.upper_bound, 2 * u);
 }
 
 BOOST_AUTO_TEST_CASE(unlimited_tolerance) {

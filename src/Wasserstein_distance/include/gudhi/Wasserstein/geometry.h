@@ -87,7 +87,17 @@ inline double square(double x) {
   return protect(x * x);
 }
 inline double square_root(double x) { return protect(std::sqrt(protect(x))); }
-inline double scale_by_power_of_two(double x, int e) { return protect(std::scalbn(protect(x), e)); }
+// The Microsoft CRT can round scalbn to nearest on underflow even with
+// /fp:strict. Use scalbn only for exact normal factors and let mul do the
+// rounding. The shifts used here need at most two multiplications.
+inline double scale_by_power_of_two(double x, int e) {
+  while (e != 0) {
+    const int step = std::clamp(e, -1022, 1023);
+    x = mul(x, std::scalbn(1., step));
+    e -= step;
+  }
+  return x;
+}
 inline double multiply_add(double x, double y, double z) {
   return protect(std::fma(protect(x), protect(y), protect(z)));
 }
