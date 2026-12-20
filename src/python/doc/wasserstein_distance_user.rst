@@ -255,38 +255,35 @@ The output is:
 Barycenters
 -----------
 
-.. table::
+A Fréchet mean (or barycenter) of persistence diagrams
+:math:`\mu_1,\ldots,\mu_n` minimizes the mean squared distance
+:math:`\frac1n\sum_i W_2(\mu,\mu_i)^2` with the Euclidean ground metric.
 
-    +-----------------------------------------------------------------------------------------------------------------------------------------------------+
-    | :Requires: `Python Optimal Transport <installation.html#python-optimal-transport>`_ (POT) :math:`\geq` 0.5.1 and `SciPy <installation.html#scipy>`_ |
-    +-----------------------------------------------------------------------------------------------------------------------------------------------------+
+The iteration follows Turner et al. :cite:`turner2014frechet`.
+It matches the current estimate to each input using
+:func:`~gudhi.wasserstein.wasserstein_distance` with ``refine=True``
+and ``delta=1e-8``.
+Each input point sent to the diagonal starts a new group. The algorithm
+then moves each center to minimize the cost of its group and removes
+empty centers.
 
-A Frechet mean (or barycenter) is a generalization of the arithmetic
-mean in a non linear space such as the one of persistence diagrams.
-Given a set of persistence diagrams :math:`\mu_1 \dots \mu_n`, it is
-defined as a minimizer of the variance functional, that is of
-:math:`\mu \mapsto \sum_{i=1}^n d_2(\mu,\mu_i)^2`.
-where :math:`d_2` denotes the Wasserstein-2 distance between
-persistence diagrams.
-It is known to exist and is generically unique. However, an exact
-computation is in general untractable. Current implementation
-available is based on (Turner et al., 2014),
-:cite:`turner2014frechet`
-and uses an EM-scheme to
-provide a local minimum of the variance functional (somewhat similar
-to the Lloyd algorithm to estimate a solution to the k-means
-problem). The local minimum returned depends on the initialization of
-the barycenter.
-The combinatorial structure of the algorithm limits its
-performances on large scale problems (thousands of diagrams and of points
-per diagram).
+The iteration stops when the centers are unchanged. To prevent cycles,
+it also stops before accepting a new grouping whose cost after recentering
+is at least as large as the previous grouping's cost. With ``verbose=True``,
+``log["converged"]`` distinguishes unchanged centers (``True``) from a
+rejected move (``False``).
+
+The grouping cost bounds the true objective from above, so a decrease
+need not imply a decrease in the true objective. Initialization,
+approximate assignments and tie choices can affect the estimate. There
+is no guarantee of local or global optimality. The function requires
+only NumPy in addition to GUDHI.
 
 .. figure::
      ./img/barycenter.png
      :figclass: align-center
 
-     Illustration of Frechet mean between persistence
-     diagrams.
+     A Fréchet mean of persistence diagrams.
 
 
 .. autofunction:: gudhi.wasserstein.barycenter.lagrangian_barycenter
@@ -294,17 +291,10 @@ per diagram).
 Basic example
 *************
 
-This example estimates the Frechet mean (aka Wasserstein barycenter) between
-four persistence diagrams.
-It is initialized on the 4th diagram.
-As the algorithm is not convex, its output depends on the initialization and
-is only a local minimum of the objective function.
-Initialization can be either given as an integer (in which case the i-th
-diagram of the list is used as initial estimate) or as a diagram.
-If None, it will randomly select one of the diagrams of the list
-as initial estimate.
-Note that persistence diagrams must be submitted as
-(n x 2) numpy arrays and must not contain inf values.
+This example estimates a barycenter of four diagrams. We use the fourth
+diagram as the initial estimate by passing ``init=3``. You can also pass a
+diagram directly or leave ``init=None`` to start at a random input diagram.
+Use finite coordinates for all diagrams.
 
 
 .. testcode::
@@ -317,7 +307,7 @@ Note that persistence diagrams must be submitted as
     dg3 = np.array([[0.3, 0.6], [0.7, 0.8], [0.2, 0.3]])
     dg4 = np.array([])
     pdiagset = [dg1, dg2, dg3, dg4]
-    bary = lagrangian_barycenter(pdiagset=pdiagset,init=3)
+    bary = lagrangian_barycenter(pdiagset, init=3)
 
     print("Wasserstein barycenter estimated:")
     print(bary)

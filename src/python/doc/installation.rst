@@ -374,8 +374,7 @@ Python Optimal Transport
 ------------------------
 
 The `POT implementation of the Wasserstein distance <wasserstein_distance_user.html#optimal-transport>`_
-and `Wasserstein barycenters <wasserstein_distance_user.html#barycenters>`_
-require `POT <https://pythonot.github.io/>`_, a library that provides
+requires `POT <https://pythonot.github.io/>`_, a library that provides
 several solvers for optimization problems related to Optimal Transport.
 
 PyTorch
@@ -401,9 +400,8 @@ requested.
 SciPy
 -----
 
-The :doc:`persistence graphical tools </persistence_graphical_tools_user>`,
-`Wasserstein distance (POT version) <wasserstein_distance_user.html#optimal-transport>`_ and
-`Wasserstein barycenters <wasserstein_distance_user.html#barycenters>`_ modules require `SciPy
+The :doc:`persistence graphical tools </persistence_graphical_tools_user>` and
+`Wasserstein distance (POT version) <wasserstein_distance_user.html#optimal-transport>`_ modules require `SciPy
 <https://scipy.org/>`_, a Python-based ecosystem of open-source software for
 mathematics, science, and engineering.
 

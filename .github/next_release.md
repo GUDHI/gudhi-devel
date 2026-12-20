@@ -17,7 +17,7 @@ Below is a list of changes:
      - A new CPU solver based on [Genest and Coeurjolly’s work](https://arxiv.org/abs/2612.22399) provides distance bounds and matchings.
      - `gudhi.wasserstein.wasserstein_distance` uses it by default (`delta=1e-8`). The POT version is now `gudhi.wasserstein.pot_wasserstein_distance`. Autodiff includes essential intervals by default.
      - `WassersteinDistance` and the `"wasserstein"` metric default to GUDHI (`delta=0.01`). For Hera use `mode="hera"` or `metric="hera_wasserstein"`.
-     - Matchings can change.
+     - Barycenters no longer require POT. Matchings and barycenter estimates can change.
 
 - Miscellaneous
      - Reader utilities now require an explicit file path and raise an exception when the file cannot be opened.
