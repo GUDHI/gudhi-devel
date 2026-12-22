@@ -164,7 +164,7 @@ using col_type_list = boost::mp11::mp_list<ct_naive_vector>;
 #else
 #ifdef PM_TEST_SMALL_VECTOR
 using col_type_list = boost::mp11::mp_list<ct_small_vector>;
-#else
+#else //PM_TEST_VECTOR
 using col_type_list = boost::mp11::mp_list<ct_vector>;
 #endif
 #endif

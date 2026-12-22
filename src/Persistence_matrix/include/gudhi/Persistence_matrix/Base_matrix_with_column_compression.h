@@ -17,13 +17,15 @@
 #ifndef PM_BASE_MATRIX_COMPRESSION_H
 #define PM_BASE_MATRIX_COMPRESSION_H
 
-#include <iostream>  //print() only
+#include <iostream>   //print() only
+#include <stdexcept>  //std::runtime_error
+#include <utility>    //std::swap, std::move & std::exchange
 #include <vector>
-#include <utility>  //std::swap, std::move & std::exchange
 
 #include <boost/intrusive/set.hpp>
 #include <boost/pending/disjoint_sets.hpp>
 
+#include <gudhi/Debug_utils.h>
 #include <gudhi/Simple_object_pool.h>
 
 namespace Gudhi {
@@ -187,7 +189,7 @@ class Base_matrix_with_column_compression : protected Master_matrix::Matrix_row_
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Base_matrix_with_column_compression(unsigned int numberOfColumns, Column_settings* colSettings);
+  Base_matrix_with_column_compression(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Copy constructor. If @p colSettings is not a null pointer, its value is kept
    * instead of the one in the copied matrix.
@@ -426,7 +428,6 @@ class Base_matrix_with_column_compression : protected Master_matrix::Matrix_row_
    * exchanged instead.
    */
   std::unique_ptr<Simple_object_pool<Column> > columnPool_;
-  inline static const Column empty_column_; /**< Representative for empty columns. */
 
   template <class F>
   void _initialize_column(F&& get_column);
@@ -438,8 +439,7 @@ template <class Master_matrix>
 inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_column_compression(
     Column_settings* colSettings)
     : RA_opt(), nextColumnIndex_(0), colSettings_(colSettings), columnPool_(new Simple_object_pool<Column>)
-{
-}
+{}
 
 template <class Master_matrix>
 template <class Container>
@@ -460,7 +460,7 @@ inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_colu
 
 template <class Master_matrix>
 inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_column_compression(
-    unsigned int numberOfColumns,
+    Index numberOfColumns,
     Column_settings* colSettings)
     : RA_opt(numberOfColumns),
       columnClasses_(numberOfColumns),
@@ -468,8 +468,7 @@ inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_colu
       nextColumnIndex_(0),
       colSettings_(colSettings),
       columnPool_(new Simple_object_pool<Column>)
-{
-}
+{}
 
 template <class Master_matrix>
 inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_column_compression(
@@ -507,8 +506,7 @@ inline Base_matrix_with_column_compression<Master_matrix>::Base_matrix_with_colu
       nextColumnIndex_(std::exchange(other.nextColumnIndex_, 0)),
       colSettings_(std::exchange(other.colSettings_, nullptr)),
       columnPool_(std::exchange(other.columnPool_, nullptr))
-{
-}
+{}
 
 template <class Master_matrix>
 inline Base_matrix_with_column_compression<Master_matrix>::~Base_matrix_with_column_compression()
@@ -604,7 +602,8 @@ inline const typename Base_matrix_with_column_compression<Master_matrix>::Column
 Base_matrix_with_column_compression<Master_matrix>::get_column(Index columnIndex)
 {
   auto col = repToColumn_[columnClasses_.find_set(columnIndex)];
-  if (col == nullptr) return empty_column_;
+  GUDHI_CHECK(col != nullptr, std::runtime_error("Column rep is nullptr... (`columnIndex` could also be out of bound "
+                                                 "as `find_set` output is undefined in that case.)"));
   return *col;
 }
 
@@ -639,6 +638,9 @@ inline void Base_matrix_with_column_compression<Master_matrix>::add_to(const Ent
 {
   // handle case where targetRep == sourceRep?
   Index targetRep = columnClasses_.find_set(targetColumnIndex);
+  GUDHI_CHECK(repToColumn_[targetRep] != nullptr,
+              std::runtime_error("Column rep is nullptr... (`targetColumnIndex` could also be out of bound as "
+                                 "`find_set` output is undefined in that case.)"));
   Column& target = *repToColumn_[targetRep];
   columnToRep_.erase(target);
   if constexpr (std::is_integral_v<Entry_range_or_column_index>) {
@@ -658,6 +660,9 @@ inline void Base_matrix_with_column_compression<Master_matrix>::multiply_target_
 {
   // handle case where targetRep == sourceRep?
   Index targetRep = columnClasses_.find_set(targetColumnIndex);
+  GUDHI_CHECK(repToColumn_[targetRep] != nullptr,
+              std::runtime_error("Column rep is nullptr... (`targetColumnIndex` could also be out of bound as "
+                                 "`find_set` output is undefined in that case.)"));
   Column& target = *repToColumn_[targetRep];
   columnToRep_.erase(target);
   if constexpr (std::is_integral_v<Entry_range_or_column_index>) {
@@ -677,6 +682,9 @@ inline void Base_matrix_with_column_compression<Master_matrix>::multiply_source_
 {
   // handle case where targetRep == sourceRep?
   Index targetRep = columnClasses_.find_set(targetColumnIndex);
+  GUDHI_CHECK(repToColumn_[targetRep] != nullptr,
+              std::runtime_error("Column rep is nullptr... (`targetColumnIndex` could also be out of bound as "
+                                 "`find_set` output is undefined in that case.)"));
   Column& target = *repToColumn_[targetRep];
   columnToRep_.erase(target);
   if constexpr (std::is_integral_v<Entry_range_or_column_index>) {
@@ -691,7 +699,8 @@ template <class Master_matrix>
 inline bool Base_matrix_with_column_compression<Master_matrix>::is_zero_entry(Index columnIndex, Index rowIndex)
 {
   auto col = repToColumn_[columnClasses_.find_set(columnIndex)];
-  if (col == nullptr) return true;
+  GUDHI_CHECK(col != nullptr, std::runtime_error("Column rep is nullptr... (`columnIndex` could also be out of bound "
+                                                 "as `find_set` output is undefined in that case.)"));
   return !col->is_non_zero(rowIndex);
 }
 
@@ -699,7 +708,8 @@ template <class Master_matrix>
 inline bool Base_matrix_with_column_compression<Master_matrix>::is_zero_column(Index columnIndex)
 {
   auto col = repToColumn_[columnClasses_.find_set(columnIndex)];
-  if (col == nullptr) return true;
+  GUDHI_CHECK(col != nullptr, std::runtime_error("Column rep is nullptr... (`columnIndex` could also be out of bound "
+                                                 "as `find_set` output is undefined in that case.)"));
   return col->is_empty();
 }
 
@@ -709,7 +719,7 @@ Base_matrix_with_column_compression<Master_matrix>::operator=(const Base_matrix_
 {
   if (this == &other) return *this;
 
-  for (auto col : repToColumn_) {
+  for (auto* col : repToColumn_) {
     if (col != nullptr) {
       columnPool_->destroy(col);
       col = nullptr;
@@ -801,13 +811,6 @@ template <class Master_matrix>
 inline void Base_matrix_with_column_compression<Master_matrix>::_insert_column(Index columnIndex)
 {
   Column& col = *repToColumn_[columnIndex];
-
-  if (col.is_empty()) {
-    columnPool_->destroy(&col);  // delete curr_col;
-    repToColumn_[columnIndex] = nullptr;
-    return;
-  }
-
   col.set_rep(columnIndex);
   auto res = columnToRep_.insert(col);
   if (res.first->get_rep() != columnIndex) {  // if true, then redundant column

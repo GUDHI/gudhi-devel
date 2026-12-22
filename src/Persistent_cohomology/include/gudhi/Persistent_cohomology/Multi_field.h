@@ -5,16 +5,16 @@
  *    Copyright (C) 2014 Inria
  *
  *    Modification(s):
+ *      - 2026/11 Hannah Schreiber: Factorization with Multi_field_operators
  *      - YYYY/MM Author: Description of the modification
  */
 
 #ifndef PERSISTENT_COHOMOLOGY_MULTI_FIELD_H_
 #define PERSISTENT_COHOMOLOGY_MULTI_FIELD_H_
 
-#include <gmpxx.h>
-
-#include <vector>
 #include <utility>
+
+#include <gudhi/Fields/Multi_field_operators.h>
 
 namespace Gudhi {
 
@@ -30,140 +30,61 @@ namespace persistent_cohomology {
  */
 class Multi_field {
  public:
-  typedef mpz_class Element;
+  using Operator = persistence_fields::Multi_field_operators;
+  using Element = Operator::Element;
 
-  Multi_field()
-  : prod_characteristics_(0),
-    mult_id_all(0),
-    add_id_all(0) {
-  }
+  Multi_field() = default;
 
-  /* Initialize the multi-field. The generation of prime numbers might fail with
-   * a very small probability.*/
-  void init(int min_prime, int max_prime) {
-    if (max_prime < 2) {
-      std::cerr << "There is no prime less than " << max_prime << std::endl;
-    }
-    if (min_prime > max_prime) {
-      std::cerr << "No prime in [" << min_prime << ":" << max_prime << "]"
-          << std::endl;
-    }
-    // fill the list of prime numbers
-    int curr_prime = min_prime;
-    mpz_t tmp_prime;
-    mpz_init_set_ui(tmp_prime, min_prime);
-    // test if min_prime is prime
-    int is_prime = mpz_probab_prime_p(tmp_prime, 25);  // probabilistic primality test
+  /**
+   * @brief Initializes the multi-field with all prime numbers in the given interval. The generation of prime numbers
+   * might fail with a very small probability.
+   *
+   * @param min_prime Lower bound of the interval of primes.
+   * @param max_prime Upper bound of the interval of primes (included).
+   * @throw std::invalid_argument If the interval is not valid or contains no prime number.
+   */
+  void init(int min_prime, int max_prime) { op_.set_characteristic(min_prime, max_prime); }
 
-    if (is_prime == 0) {  // min_prime is composite
-      mpz_nextprime(tmp_prime, tmp_prime);
-      curr_prime = mpz_get_ui(tmp_prime);
-    }
+  /** @brief Returns the additive identity \f$0_{\Bbbk}\f$ of the field.*/
+  static const Element& additive_identity() { return Operator::get_additive_identity(); }
 
-    while (curr_prime <= max_prime) {
-      primes_.push_back(curr_prime);
-      mpz_nextprime(tmp_prime, tmp_prime);
-      curr_prime = mpz_get_ui(tmp_prime);
-    }
-    mpz_clear(tmp_prime);
-    // set m to primorial(bound_prime)
-    prod_characteristics_ = 1;
-    for (auto p : primes_) {
-      prod_characteristics_ *= p;
-    }
+  // 1 everywhere
+  /** @brief Returns the multiplicative identity \f$1_{\Bbbk}\f$ of the field.*/
+  static const Element& multiplicative_identity() { return Operator::get_multiplicative_identity(); }
 
-    // Uvect_
-    Element Ui;
-    Element tmp_elem;
-    for (auto p : primes_) {
-      assert(p > 0);  // division by zero + non negative values
-      tmp_elem = prod_characteristics_ / p;
-      // Element tmp_elem_bis = 10;
-      mpz_powm_ui(tmp_elem.get_mpz_t(), tmp_elem.get_mpz_t(), p - 1,
-                  prod_characteristics_.get_mpz_t());
-      Uvect_.push_back(tmp_elem);
-    }
-    mult_id_all = 0;
-    for (auto uvect : Uvect_) {
-      assert(prod_characteristics_ > 0);  // division by zero + non negative values
-      mult_id_all = (mult_id_all + uvect) % prod_characteristics_;
-    }
-  }
+  /**
+   * @brief Returns the element which is 1 modulo the characteristics dividing the given product and 0 modulo the
+   * others, that is `R * (R^{-1} mod Q)` with `R = q / Q`.
+   */
+  Element multiplicative_identity(const Element& Q) { return op_.get_partial_multiplicative_identity(Q); }
 
-  /** \brief Returns the additive idendity \f$0_{\Bbbk}\f$ of the field.*/
-  const Element& additive_identity() const {
-    return add_id_all;
-  }
-  /** \brief Returns the multiplicative identity \f$1_{\Bbbk}\f$ of the field.*/
-  const Element& multiplicative_identity() const {
-    return mult_id_all;
-  }  // 1 everywhere
+  /** @brief Returns `(y * w) % characteristic`, such that the result is positive. */
+  Element times(const Element& y, const Element& w) { return op_.multiply(y, w); }
 
-  Element multiplicative_identity(Element Q) {
-    if (Q == prod_characteristics_) {
-      return multiplicative_identity();
-    }
+  /** @brief Returns `(x + y) % characteristic`, such that the result is positive. */
+  Element plus_equal(const Element& x, const Element& y) { return op_.add(x, y); }
 
-    assert(prod_characteristics_ > 0);  // division by zero + non negative values
-    Element mult_id = 0;
-    for (unsigned int idx = 0; idx < primes_.size(); ++idx) {
-      assert(primes_[idx] > 0);  // division by zero + non negative values
-      if ((Q % primes_[idx]) == 0) {
-        mult_id = (mult_id + Uvect_[idx]) % prod_characteristics_;
-      }
-    }
-    return mult_id;
-  }
+  /** @brief Returns the characteristic of the field.*/
+  [[nodiscard]] const Element& characteristic() const { return op_.get_characteristic(); }
 
-  /** Returns y * w */
-  Element times(const Element& y, const Element& w) {
-    return plus_times_equal(0, y, w);
-  }
+  /**
+   * @brief Returns the inverse of @p x in the multi-field, restricted to the characteristics dividing @p QS, together
+   * with the product of the characteristics for which @p x is invertible. The argument @p QS is the product of the
+   * characteristics which are still of interest, it is not modified. If @p x is invertible for none of them, the
+   * returned inverse is 0 (the additive identity) and the returned product is 1.
+   */
+  std::pair<Element, Element> inverse(const Element& x, const Element& QS) { return op_.get_partial_inverse(x, QS); }
 
-  Element plus_equal(const Element& x, const Element& y) {
-    return plus_times_equal(x, y, (Element)1);
-  }
+  /** @brief Returns -x * y.*/
+  Element times_minus(const Element& x, const Element& y) { return op_.multiply(op_.get_opposite(x), y); }
 
-  /** \brief Returns the characteristic \f$p\f$ of the field.*/
-  const Element& characteristic() const {
-    return prod_characteristics_;
-  }
-
-  /** Returns the inverse in the field. Modifies P. ??? */
-  std::pair<Element, Element> inverse(Element x, Element QS) {
-    Element QR;
-    mpz_gcd(QR.get_mpz_t(), x.get_mpz_t(), QS.get_mpz_t());  // QR <- gcd(x,QS)
-    if (QR == QS)
-      return std::pair<Element, Element>(additive_identity(), multiplicative_identity());  // partial inverse is 0
-    Element QT = QS / QR;
-    Element inv_qt;
-    mpz_invert(inv_qt.get_mpz_t(), x.get_mpz_t(), QT.get_mpz_t());
-
-    assert(prod_characteristics_ > 0);  // division by zero + non negative values
-    return { (inv_qt * multiplicative_identity(QT)) % prod_characteristics_, QT };
-  }
-  /** Returns -x * y.*/
-  Element times_minus(const Element& x, const Element& y) {
-    assert(prod_characteristics_ > 0);  // division by zero + non negative values
-    /* This assumes that (x*y)%pc cannot be zero, but Field_Zp has specific code for the 0 case ??? */
-    return prod_characteristics_ - ((x * y) % prod_characteristics_);
-  }
-
-  /** Set x <- x + w * y*/
+  /** @brief Returns x + w * y*/
   Element plus_times_equal(const Element& x, const Element& y, const Element& w) {
-    assert(prod_characteristics_ > 0);  // division by zero + non negative values
-    Element result = (x + w * y) % prod_characteristics_;
-    if (result < 0)
-      result += prod_characteristics_;
-    return result;
+    return op_.multiply_and_add(w, y, x);
   }
 
-  Element prod_characteristics_;  // product of characteristics of the fields
-                                  // represented by the multi-field class
-  std::vector<int> primes_;       // all the characteristics of the fields
-  std::vector<Element> Uvect_;
-  Element mult_id_all;
-  const Element add_id_all;
+ private:
+  Operator op_;
 };
 
 }  // namespace persistent_cohomology

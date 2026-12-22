@@ -79,7 +79,7 @@ class RU_pairing
   using ID_index = typename Master_matrix::ID_index;
   using Dimension = typename Master_matrix::Dimension;
 
-  void _reserve(unsigned int numberOfColumns) { indexToBar_.reserve(numberOfColumns); }
+  void _reserve(Pos_index numberOfColumns) { indexToBar_.reserve(numberOfColumns); }
 
   void _update_barcode(ID_index birthPivot, Pos_index death)
   {

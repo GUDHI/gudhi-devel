@@ -99,7 +99,7 @@ class Boundary_matrix : public Master_matrix::Matrix_dimension_option,
    * All dimensions up to the maximal dimension of interest have to be present. If only a higher dimension is of
    * interest and not everything should be stored, then use the @ref insert_boundary method instead
    * (after creating the matrix with the
-   * @ref Boundary_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
+   * @ref Boundary_matrix(Index numberOfColumns, Column_settings* colSettings)
    * constructor preferably).
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
@@ -113,7 +113,7 @@ class Boundary_matrix : public Master_matrix::Matrix_dimension_option,
    * @param colSettings Pointer to an existing setting structure for the columns. The structure should contain all
    * the necessary external classes specifically necessary for the chosen column type, such as custom allocators.
    */
-  Boundary_matrix(unsigned int numberOfColumns, Column_settings* colSettings);
+  Boundary_matrix(Index numberOfColumns, Column_settings* colSettings);
   /**
    * @brief Copy constructor. If @p colSettings is not a null pointer, its value is kept
    * instead of the one in the copied matrix.
@@ -420,7 +420,7 @@ inline Boundary_matrix<Master_matrix>::Boundary_matrix(const std::vector<Boundar
 }
 
 template <class Master_matrix>
-inline Boundary_matrix<Master_matrix>::Boundary_matrix(unsigned int numberOfColumns, Column_settings* colSettings)
+inline Boundary_matrix<Master_matrix>::Boundary_matrix(Index numberOfColumns, Column_settings* colSettings)
     : Dim_opt(Master_matrix::template get_null_value<Dimension>()),
       Swap_opt(numberOfColumns),
       Pair_opt(),

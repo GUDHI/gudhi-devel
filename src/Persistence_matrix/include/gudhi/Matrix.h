@@ -291,6 +291,36 @@ class Matrix
     }
   }
 
+  // TODO: make it inplace for non-trivial Element types
+  static auto prepare_multiplier(const Element& coef, [[maybe_unused]] const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.prepare_multiplier(coef);
+    } else {
+      return coef;
+    }
+  }
+
+  // TODO: make it inplace for non-trivial Element types
+  template <typename OtherElement>
+  static Element multiply_prepared(const Element& x, const OtherElement& w, const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_prepared(x, w);
+    } else {
+      return op.multiply_reduced(x, w);
+    }
+  }
+
+  // TODO: make it inplace for non-trivial Element types
+  template <typename OtherElement>
+  static Element multiply_and_add_prepared(const Element& x, const OtherElement& w, const Element a,
+                                           const Field_operators& op) {
+    if constexpr (sizeof(Element) >= 8 && FieldTraits<Field_operators>::has_prepared_multiplication) {
+      return op.multiply_and_add_prepared(x, w, a);
+    } else {
+      return op.multiply_and_add_reduced(x, w, a);
+    }
+  }
+
   /**
    * @brief Compares two entries by their position in the row. They are assume to be in the same row.
    */
@@ -327,7 +357,7 @@ class Matrix
 
   template <typename value_type>
   using Dictionary = std::conditional_t<PersistenceMatrixOptions::has_map_column_container,
-                                        std::unordered_map<unsigned int, value_type>,
+                                        std::unordered_map<Index, value_type>,
                                         std::vector<value_type> >;
 
   static const bool isNonBasic = PersistenceMatrixOptions::has_column_pairings ||
@@ -613,10 +643,10 @@ class Matrix
    */
   Matrix();
   /**
-   * @brief Constructs a new matrix from the given ranges of @ref Entry_representative. Each range corresponds to a
-   * column (the order of the ranges are preserved). The content of the ranges is assumed to be sorted by increasing
-   * IDs. If the columns are representing a boundary matrix, the IDs of the simplices are also assumed to be
-   * consecutive, ordered by filtration value, starting with 0.
+   * @brief Constructs a new matrix from the given ranges of @ref Entry_representative with a non-multi-field.
+   * Each range corresponds to a column (the order of the ranges are preserved). The content of the ranges is assumed
+   * to be sorted by increasing IDs. If the columns are representing a boundary matrix, the IDs of the simplices are
+   * also assumed to be consecutive, ordered by filtration value, starting with 0.
    *
    * See @ref mp_matrices "matrix descriptions" for further details on how the given matrix is handled.
    *
@@ -629,7 +659,7 @@ class Matrix
    * to be consecutive and starting with 0 (an empty boundary is interpreted as a vertex boundary and not as a non
    * existing simplex). All dimensions up to the maximal dimension of interest have to be present. If only a higher
    * dimension is of interest and not everything should be stored, then use the @ref insert_boundary method instead
-   * (after creating the matrix with the @ref Matrix(unsigned int numberOfColumns, Characteristic characteristic)
+   * (after creating the matrix with the @ref Matrix(Index numberOfColumns, Characteristic characteristic)
    * constructor preferably). If the persistence barcode has to be computed from this matrix, the simplices are also
    * assumed to be ordered by appearance order in the filtration. Also, depending of the options, the matrix is
    * eventually reduced on the fly or converted into a chain complex base, so the new matrix is not always identical to
@@ -642,14 +672,22 @@ class Matrix
   Matrix(const std::vector<Container>& columns, Characteristic characteristic = 11);
   /**
    * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * If @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
+   * @ref set_characteristic(Characteristic) before calling for the first time a method needing it. For multi-fields,
+   * the interval has to be set by @ref set_characteristic(int,int).
    *
    * @param numberOfColumns Number of columns to reserve space for.
-   * @param characteristic Characteristic of the coefficient field. If not specified and
-   * @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
-   * @ref set_characteristic before calling for the first time a method needing it. Ignored if
-   * @ref PersistenceMatrixOptions::is_z2 is true.
    */
-  Matrix(unsigned int numberOfColumns, Characteristic characteristic = Field_operators::nullCharacteristic);
+  Matrix(Index numberOfColumns);
+  /**
+   * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * Will not compile if the given field operator is multi-field.
+   *
+   * @param numberOfColumns Number of columns to reserve space for.
+   * @param characteristic Characteristic of the coefficient field. Ignored if @ref PersistenceMatrixOptions::is_z2
+   * is true.
+   */
+  Matrix(Index numberOfColumns, Characteristic characteristic);
   /**
    * @anchor Matrix_constructor_from_birth_death_comparator
    * @brief Constructs a new empty matrix with the given comparator functions. Only available when those comparators
@@ -674,7 +712,7 @@ class Matrix
   Matrix(const std::function<bool(Pos_index, Pos_index)>& birthComparator,
          const std::function<bool(Pos_index, Pos_index)>& deathComparator);
   /**
-   * @brief Constructs a new matrix from the given ranges with the given comparator functions.
+   * @brief Constructs a new matrix from the given ranges with a non-multi-field and the given comparator functions.
    * Only available when those comparators are necessary.
    *
    * That is, when **all** following options have following values:
@@ -706,7 +744,10 @@ class Matrix
          Characteristic characteristic = 11);
   /**
    * @brief Constructs a new empty matrix and reserves space for the given number of columns.
-   * Only available when those comparators are necessary.
+   * Only available when those comparators are necessary (see description).
+   * If @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
+   * @ref set_characteristic(Characteristic) before calling for the first time a method needing it. For multi-fields,
+   * the interval has to be set by @ref set_characteristic(int,int).
    *
    * That is, when **all** following options have following values:
    *   - @ref PersistenceMatrixOptions::is_of_boundary_type = false
@@ -723,15 +764,37 @@ class Matrix
    * cell is associated to a bar with strictly smaller birth than the bar associated to the second one.
    * @param deathComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
    * cell is associated to a bar with strictly smaller death than the bar associated to the second one.
-   * @param characteristic Characteristic of the coefficient field. If not specified and
-   * @ref PersistenceMatrixOptions::is_z2 is false, the characteristic has to be set later with the use of
-   * @ref set_characteristic before calling for the first time a method needing it.
-   * Ignored if @ref PersistenceMatrixOptions::is_z2 is true.
    */
-  Matrix(unsigned int numberOfColumns,
+  Matrix(Index numberOfColumns,
+         const std::function<bool(Pos_index, Pos_index)>& birthComparator,
+         const std::function<bool(Pos_index, Pos_index)>& deathComparator);
+  /**
+   * @brief Constructs a new empty matrix and reserves space for the given number of columns.
+   * Only available when those comparators are necessary (see description).
+   * Will not compile if the given field operator is multi-field.
+   *
+   * That is, when **all** following options have following values:
+   *   - @ref PersistenceMatrixOptions::is_of_boundary_type = false
+   *   - @ref PersistenceMatrixOptions::has_vine_update = true
+   *   - @ref PersistenceMatrixOptions::has_column_pairings = false
+   *
+   * See description of
+   * @ref Matrix_constructor_from_birth_death_comparator
+   * "Matrix(const std::function<bool(Pos_index,Pos_index)>&, const std::function<bool(Pos_index,Pos_index)>&)"
+   * for more information about the comparators.
+   *
+   * @param numberOfColumns Number of columns to reserve space for.
+   * @param birthComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
+   * cell is associated to a bar with strictly smaller birth than the bar associated to the second one.
+   * @param deathComparator Method taking two @ref PosIdx indices as parameter and returns true if and only if the first
+   * cell is associated to a bar with strictly smaller death than the bar associated to the second one.
+   * @param characteristic Characteristic of the coefficient field. Ignored if @ref PersistenceMatrixOptions::is_z2
+   * is true.
+   */
+  Matrix(Index numberOfColumns,
          const std::function<bool(Pos_index, Pos_index)>& birthComparator,
          const std::function<bool(Pos_index, Pos_index)>& deathComparator,
-         Characteristic characteristic = Field_operators::nullCharacteristic);
+         Characteristic characteristic);
   /**
    * @brief Copy constructor.
    *
@@ -748,14 +811,11 @@ class Matrix
 
   ~Matrix();
 
-  // TODO: compatibility with multi fields:
-  //   - set_characteristic(Characteristic min, Characteristic max)
-  //   - readapt reduction?
   /**
    * @brief Sets the characteristic of the coefficient field if @ref PersistenceMatrixOptions::is_z2 is false,
    * does nothing otherwise.
    * Should be used if no characteristic could be specified at the creation of the empty matrix.
-   * Do not change the value of the characteristic once used.
+   * **Do not change** the value of the characteristic once columns starts to be constructed and/or reduced.
    *
    * @warning The coefficient values stored in the matrix are stored after computing the corresponding modulo.
    * Therefore, changing the characteristic after is very likely to invalidate all entry values.
@@ -763,6 +823,26 @@ class Matrix
    * @param characteristic The characteristic to set.
    */
   void set_characteristic(Characteristic characteristic);
+  /**
+   * @brief Initializes the field operator in the case of a multi-field to to all prime numbers in the given interval.
+   * If @ref PersistenceMatrixOptions::is_z2 is true, does nothing. Does not compile if the coefficient field given in
+   * the options is not a multi-field compatible operator.
+   * **Do not change** the value of the characteristics once columns starts to be constructed and/or reduced.
+   *
+   * @warning The coefficient values stored in the matrix are stored after computing the corresponding modulo.
+   * Therefore, changing the characteristics after is very likely to invalidate all entry values.
+   * @note All reduction algorithms in this module where meant to be used with standard \f$ Z_p \f$ operators and
+   * therefore they will consider a multi-field as a \f$ Z_p \f$ field with \f$ p \f$ the product of all prime in
+   * the range. As the product is usually non-prime, the behaviour can therefore be undefined. If real multi-field
+   * arithmetic is needed, the user is expected to perform the correct ones them-self through the existing modifying
+   * methods (column additions etc.). Is it then recommended to keep all persistence options disabled
+   * (e.g. use @ref Default_options).
+   * 
+   * @param min Begining value (included) of the interval to search the primes in. Has to be smaller the `max`.
+   * @param max End value (included) of the interval to search the primes in. Has to be greater than `min`.
+   * @exception std::invalid_argument Throws if no positive prime could be found in the given interval.
+   */
+  void set_characteristic(int min, int max);
 
   // (TODO: if there is no row access and the column type corresponds to the internal column type of the matrix,
   // moving the column instead of copying it should be possible. Is it worth implementing it?)
@@ -1152,10 +1232,9 @@ class Matrix
    * @param coefficient Value to multiply.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <typename Integer_index>
-  std::enable_if_t<std::is_integral_v<Integer_index> > multiply_target_and_add_to(Integer_index sourceColumnIndex,
-                                                                                  int coefficient,
-                                                                                  Integer_index targetColumnIndex);
+  template <typename Integer_index, typename Integer_coef>
+  std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> > multiply_target_and_add_to(
+      Integer_index sourceColumnIndex, Integer_coef coefficient, Integer_index targetColumnIndex);
   /**
    * @brief Multiplies the target column with the coefficient and then adds the given range of @ref Entry to it.
    * That is: `targetColumn = (targetColumn * coefficient) + sourceColumn`. Only available for
@@ -1166,14 +1245,13 @@ class Matrix
    *
    * @tparam Entry_range Range of @ref Entry. Needs a begin() and end() method. A column index does not need to be
    * stored in the entries, even if @ref PersistenceMatrixOptions::has_row_access is true.
-   * @param sourceColumn Source @ref Entry range.
+   * @param sourceColumn Source @ref Entry range. Should not contain zero entries.
    * @param coefficient Value to multiply.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <class Entry_range>
-  std::enable_if_t<!std::is_integral_v<Entry_range> > multiply_target_and_add_to(const Entry_range& sourceColumn,
-                                                                                 int coefficient,
-                                                                                 Index targetColumnIndex);
+  template <class Entry_range, typename Integer_coef>
+  std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> > multiply_target_and_add_to(
+      const Entry_range& sourceColumn, Integer_coef coefficient, Index targetColumnIndex);
 
   /**
    * @brief Multiplies the source column with the coefficient before adding it to the target column.
@@ -1191,10 +1269,9 @@ class Matrix
    * @param sourceColumnIndex @ref MatIdx index of the column to add.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <typename Integer_index>
-  std::enable_if_t<std::is_integral_v<Integer_index> > multiply_source_and_add_to(int coefficient,
-                                                                                  Integer_index sourceColumnIndex,
-                                                                                  Integer_index targetColumnIndex);
+  template <typename Integer_index, typename Integer_coef>
+  std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> > multiply_source_and_add_to(
+      Integer_coef coefficient, Integer_index sourceColumnIndex, Integer_index targetColumnIndex);
   /**
    * @brief Multiplies the source column with the coefficient before adding it to the target column.
    * That is: `targetColumn += (coefficient * sourceColumn)`. The source column will **not** be modified.
@@ -1206,13 +1283,12 @@ class Matrix
    * @tparam Entry_range Range of @ref Entry. Needs a begin() and end() method. A column index does not need to be
    * stored in the entries, even if @ref PersistenceMatrixOptions::has_row_access is true.
    * @param coefficient Value to multiply.
-   * @param sourceColumn Source @ref Entry range.
+   * @param sourceColumn Source @ref Entry range. Should not contain zero entries.
    * @param targetColumnIndex @ref MatIdx index of the target column.
    */
-  template <class Entry_range>
-  std::enable_if_t<!std::is_integral_v<Entry_range> > multiply_source_and_add_to(int coefficient,
-                                                                                 const Entry_range& sourceColumn,
-                                                                                 Index targetColumnIndex);
+  template <class Entry_range, typename Integer_coef>
+  std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> > multiply_source_and_add_to(
+      Integer_coef coefficient, const Entry_range& sourceColumn, Index targetColumnIndex);
 
   /**
    * @brief Zeroes the entry at the given coordinates. Not available for @ref chainmatrix "chain matrices" and for
@@ -1544,7 +1620,8 @@ class Matrix
 
   static constexpr void _assert_options();
 
-  Element _get_value(int coefficient) const;
+  template<typename Integer_coef>
+  Element _get_value(Integer_coef coefficient) const;
 };
 
 template <class PersistenceMatrixOptions>
@@ -1570,7 +1647,18 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Container>& co
 }
 
 template <class PersistenceMatrixOptions>
-inline Matrix<PersistenceMatrixOptions>::Matrix(unsigned int numberOfColumns, Characteristic characteristic)
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns)
+    : colSettings_(new Column_settings()), matrix_(numberOfColumns, colSettings_)
+{
+  static_assert(PersistenceMatrixOptions::is_of_boundary_type || !PersistenceMatrixOptions::has_vine_update ||
+                    PersistenceMatrixOptions::has_column_pairings,
+                "When no barcode is recorded with vine swaps for chain matrices, comparison functions for the columns "
+                "have to be provided.");
+  _assert_options();
+}
+
+template <class PersistenceMatrixOptions>
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns, Characteristic characteristic)
     : colSettings_(new Column_settings(characteristic)), matrix_(numberOfColumns, colSettings_)
 {
   static_assert(PersistenceMatrixOptions::is_of_boundary_type || !PersistenceMatrixOptions::has_vine_update ||
@@ -1609,7 +1697,21 @@ inline Matrix<PersistenceMatrixOptions>::Matrix(const std::vector<Boundary_range
 }
 
 template <class PersistenceMatrixOptions>
-inline Matrix<PersistenceMatrixOptions>::Matrix(unsigned int numberOfColumns,
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns,
+                                                const std::function<bool(Pos_index, Pos_index)>& birthComparator,
+                                                const std::function<bool(Pos_index, Pos_index)>& deathComparator)
+    : colSettings_(new Column_settings()),
+      matrix_(numberOfColumns, colSettings_, birthComparator, deathComparator)
+{
+  static_assert(
+      !PersistenceMatrixOptions::is_of_boundary_type && PersistenceMatrixOptions::has_vine_update &&
+          !PersistenceMatrixOptions::has_column_pairings,
+      "Constructor only available for chain matrices when vine swaps are enabled, but the barcode is not recorded.");
+  _assert_options();
+}
+
+template <class PersistenceMatrixOptions>
+inline Matrix<PersistenceMatrixOptions>::Matrix(Index numberOfColumns,
                                                 const std::function<bool(Pos_index, Pos_index)>& birthComparator,
                                                 const std::function<bool(Pos_index, Pos_index)>& deathComparator,
                                                 Characteristic characteristic)
@@ -1654,6 +1756,19 @@ inline void Matrix<PersistenceMatrixOptions>::set_characteristic(Characteristic 
     }
 
     colSettings_->operators.set_characteristic(characteristic);
+  }
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::set_characteristic(int min, int max)
+{
+  if constexpr (!PersistenceMatrixOptions::is_z2) {
+    if (colSettings_->operators.get_characteristic() != Field_operators::nullCharacteristic) {
+      std::cerr << "Warning: Characteristic already initialised. Changing it could lead to incoherences in the matrix "
+                   "as the modulo was already applied to values in existing columns.";
+    }
+
+    colSettings_->operators.set_characteristic(min, max);
   }
 }
 
@@ -1949,21 +2064,21 @@ inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMat
 }
 
 template <class PersistenceMatrixOptions>
-template <typename Integer_index>
-inline std::enable_if_t<std::is_integral_v<Integer_index> >
+template <typename Integer_index, typename Integer_coef>
+inline std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> >
 Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(Integer_index sourceColumnIndex,
-                                                             int coefficient,
+                                                             Integer_coef coefficient,
                                                              Integer_index targetColumnIndex)
 {
   matrix_.multiply_target_and_add_to(sourceColumnIndex, _get_value(coefficient), targetColumnIndex);
 }
 
 template <class PersistenceMatrixOptions>
-template <class Entry_range>
-inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(
-    const Entry_range& sourceColumn,
-    int coefficient,
-    Index targetColumnIndex)
+template <class Entry_range, typename Integer_coef>
+inline std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_target_and_add_to(const Entry_range& sourceColumn,
+                                                             Integer_coef coefficient,
+                                                             Index targetColumnIndex)
 {
   static_assert(!isNonBasic,
                 "For boundary or chain matrices, only additions with columns inside the matrix is allowed to maintain "
@@ -1973,9 +2088,9 @@ inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMat
 }
 
 template <class PersistenceMatrixOptions>
-template <typename Integer_index>
-inline std::enable_if_t<std::is_integral_v<Integer_index> >
-Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(int coefficient,
+template <typename Integer_index, typename Integer_coef>
+inline std::enable_if_t<std::is_integral_v<Integer_index> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(Integer_coef coefficient,
                                                              Integer_index sourceColumnIndex,
                                                              Integer_index targetColumnIndex)
 {
@@ -1983,11 +2098,11 @@ Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(int coefficient,
 }
 
 template <class PersistenceMatrixOptions>
-template <class Entry_range>
-inline std::enable_if_t<!std::is_integral_v<Entry_range> > Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(
-    int coefficient,
-    const Entry_range& sourceColumn,
-    Index targetColumnIndex)
+template <class Entry_range, typename Integer_coef>
+inline std::enable_if_t<!std::is_integral_v<Entry_range> && std::is_integral_v<Integer_coef> >
+Matrix<PersistenceMatrixOptions>::multiply_source_and_add_to(Integer_coef coefficient,
+                                                             const Entry_range& sourceColumn,
+                                                             Index targetColumnIndex)
 {
   static_assert(!isNonBasic,
                 "For boundary or chain matrices, only additions with columns inside the matrix is allowed to maintain "
@@ -2283,8 +2398,9 @@ constexpr void Matrix<PersistenceMatrixOptions>::_assert_options()
 }
 
 template <class PersistenceMatrixOptions>
+template<typename Integer_coef> // "integerness" already verified by calling method
 inline typename Matrix<PersistenceMatrixOptions>::Element Matrix<PersistenceMatrixOptions>::_get_value(
-    int coefficient) const
+    Integer_coef coefficient) const
 {
   return get_coefficient_value(coefficient, get_operator_ptr(colSettings_));
 }
