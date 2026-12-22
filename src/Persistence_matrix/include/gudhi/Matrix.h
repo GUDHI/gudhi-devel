@@ -1082,6 +1082,8 @@ class Matrix
    * "remove_maximal_cell(cellID, {})" instead allows to skip the search.
    */
   void remove_last();
+  void remove_maximal_cell_sirup(Index columnIndex);
+  void remove_maximal_cell_sirup(std::vector<Index> removeColumns, bool is_index_updated);
 
   /**
    * @brief Returns the maximal dimension of a cell stored in the matrix. Only available for
@@ -1901,6 +1903,17 @@ inline void Matrix<PersistenceMatrixOptions>::remove_last()
                 "'remove_last' is not available for the chosen options.");
 
   matrix_.remove_last();
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::remove_maximal_cell_sirup(Index columnIndex) {
+  matrix_.remove_maximal_cell_sirup(columnIndex);
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::remove_maximal_cell_sirup(std::vector<Index> removeColumns,
+                                                                        bool is_index_updated) {
+  matrix_.remove_maximal_cell_sirup(removeColumns, is_index_updated);
 }
 
 template <class PersistenceMatrixOptions>

@@ -281,6 +281,8 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
    * See also @ref remove_maximal_cell.
    */
   void remove_last();
+  void remove_maximal_cell_sirup(Index columnIndex);
+  void remove_maximal_cell_sirup(std::vector<Index> removeColumns, bool is_index_updated);
 
   /**
    * @brief Returns the maximal dimension of a cell stored in the matrix.
@@ -698,6 +700,13 @@ inline void RU_matrix<Master_matrix>::remove_last()
     positionToID_.erase(nextEventIndex_);
   }
 }
+
+template <class Master_matrix>
+inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(Index columnIndex) {}
+
+template <class Master_matrix>
+inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(std::vector<Index> removeColumns,
+                                                                bool is_index_updated) {}
 
 template <class Master_matrix>
 inline typename RU_matrix<Master_matrix>::Dimension RU_matrix<Master_matrix>::get_max_dimension() const
