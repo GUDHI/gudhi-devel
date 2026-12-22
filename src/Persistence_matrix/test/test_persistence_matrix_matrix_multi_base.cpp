@@ -537,13 +537,10 @@ void test_multi_zero_divisors() {
     BOOST_CHECK(!m.is_zero_entry(3, 0));
     BOOST_CHECK(m.is_zero_entry(3, 1));
     BOOST_CHECK(m.is_zero_entry(3, 2));
-    // TODO: using an empty column as target currently crashes with column compression
-    if constexpr (!Matrix::Option_list::has_column_compression) {
-      m.multiply_source_and_add_to(15, 1, 2);  // col2 = {} + 15 * {0:2, 1:4} == {}
-      BOOST_CHECK(m.is_zero_entry(2, 0));
-      BOOST_CHECK(m.is_zero_entry(2, 1));
-      BOOST_CHECK(m.is_zero_column(2));
-    }
+    m.multiply_source_and_add_to(15, 1, 2);  // col2 = {} + 15 * {0:2, 1:4} == {}
+    BOOST_CHECK(m.is_zero_entry(2, 0));
+    BOOST_CHECK(m.is_zero_entry(2, 1));
+    BOOST_CHECK(m.is_zero_column(2));
   }
 
   // same with a range of entries as source
