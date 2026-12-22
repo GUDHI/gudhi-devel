@@ -1,0 +1,15 @@
+add_executable_with_targets(Multi_filtration_example_multi_simplex_tree example_multi_simplex_tree.cpp TBB::tbb)
+add_test(NAME Multi_filtration_example_multi_simplex_tree COMMAND $<TARGET_FILE:Multi_filtration_example_multi_simplex_tree>)
+
+add_executable_with_targets(Multi_filtration_example_degree_rips example_degree_rips.cpp TBB::tbb)
+add_test(NAME Multi_filtration_example_degree_rips COMMAND $<TARGET_FILE:Multi_filtration_example_degree_rips>)
+
+add_executable_with_targets(Multi_filtration_example_grid_projection example_grid_projection.cpp TBB::tbb)
+add_test(NAME Multi_filtration_example_grid_projection COMMAND $<TARGET_FILE:Multi_filtration_example_grid_projection>)
+
+add_executable_with_targets(Multi_filtration_example_serialization example_serialization.cpp TBB::tbb)
+add_test(NAME Multi_filtration_example_serialization COMMAND $<TARGET_FILE:Multi_filtration_example_serialization>)
+
+add_executable_with_targets(Multi_filtration_example_multi_critical_values example_multi_critical_values.cpp TBB::tbb)
+add_test(NAME Multi_filtration_example_multi_critical_values COMMAND $<TARGET_FILE:Multi_filtration_example_multi_critical_values>)
+
