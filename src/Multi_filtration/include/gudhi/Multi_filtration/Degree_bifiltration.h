@@ -293,8 +293,8 @@ class Degree_bifiltration {
    * @brief Sets the shift and step value of the implicit axis.
    * That is \f$ implicit\_value = shift + generator\_index \cdot step \f$.
    * Argument `step` has to be non-zero.
-   * For @ref Multi_parameter_filtration_value::operator< (resp. `>` etc.) to work,
-   * both arguments have to be positive integers.
+   * For @ref Multi_parameter_filtration_value::operator< (resp. `>` etc.) to work, both arguments have to be integers
+   * and `step` positive (i.e. values of the implicit parameter have to be increasing with index).
    */
   void set_mapping(T shift, T step) {
     GUDHI_CHECK(step != 0, std::invalid_argument("Step cannot be zero."));
