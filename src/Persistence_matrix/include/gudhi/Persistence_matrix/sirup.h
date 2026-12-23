@@ -93,6 +93,49 @@ class SiRUP_methods {
         return RU.get_column_dimension(a) > RU.get_column_dimension(b);
       }
     });
+
+    // Step 1: Execute SiRUP
+    // Iterate over columns requested to remove
+    for (int i = 0; i < removeColumns_ordered.size(); i++) {
+      Index columnIndex = removeColumns_ordered[i];
+      auto columnDim = RU.get_column_dimension(columnIndex);
+
+      // Get row of V from its inverse U. Differs from "A" in paper, this A contains diagonal element.
+      Column A = Column(U.get_column(columnIndex), nullptr);
+      std::vector<Index> A_index = {columnIndex};
+      std::vector<Field_element> A_entry = {1};
+      for (Index col = columnIndex + 1; col < size_input; ++col) {
+        auto itA = A.begin();
+        while (itA != A.end() && M::get_row_index(*itA) < col) {
+          ++itA;
+        }
+        if (itA != A.end() && M::get_row_index(*itA) == col) {
+          // Record current values
+          Field_element entry = op->get_characteristic() - M::get_element(*itA);
+          A_index.push_back(col);
+          A_entry.push_back(entry);
+          // Add current row
+          Column cur_row = Column(U.get_column(col), nullptr);
+          cur_row *= entry;
+          A += cur_row;
+        }
+      }
+
+      // Construct vector of earliest-highest pivot columns. Corresponds to "B" in paper.
+      std::vector<Index> B = {columnIndex};
+      auto iitA = A_index.begin();
+      iitA++;
+      while (iitA != A_index.end() && !R.is_zero_column(*iitA)) {
+        Index b = R.get_pivot(*iitA);
+        if (b < R.get_pivot(B.back())) {
+          B.push_back(*iitA);
+        }
+        iitA++;
+      }
+      if (iitA != A_index.end()) {
+        B.push_back(*iitA);
+      }
+    }
   }
 };
 
