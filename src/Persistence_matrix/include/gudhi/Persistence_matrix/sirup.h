@@ -49,7 +49,7 @@ class SiRUP_methods {
   };
 
  public:
-  static void remove_maximal_cell(Master_RU_matrix &RU, std::vector<Index> removeColumns, bool is_index_updated) {
+  static void remove_maximal_cell(Master_RU_matrix& RU, std::vector<Index> removeColumns, bool is_index_updated) {
     static_assert(Master_matrix::Option_list::has_removable_columns,
                   "'remove_maximal_cell' is not implemented for the chosen options.");
 
@@ -64,6 +64,35 @@ class SiRUP_methods {
     constexpr const Index nullDeath = M::template get_null_value<Index>();
     const auto size_input = R.get_number_of_columns();
     const auto size_output = R.get_number_of_columns() - removeColumns.size();
+
+    // Step 0: Reindex and reorder
+    // Ensure indexing is absolute
+    std::vector<Index> removeColumns_ordered;
+    if (is_index_updated) {
+      Index maxindex = removeColumns[0];
+      for (int i = 1; i < removeColumns.size(); i++) {
+        if (removeColumns[i] > maxindex) {
+          maxindex = removeColumns[i];
+        }
+      }
+      binary_indexed_tree bit = binary_indexed_tree(maxindex + removeColumns.size() + 1);
+      for (Index k : removeColumns) {
+        Index k_original = bit.find(k);
+        removeColumns_ordered.push_back(k_original);
+        bit.remove(k_original);
+      }
+    } else {
+      removeColumns_ordered = removeColumns;
+    };
+
+    // Ensure highest dimensions first, earliest indices first
+    std::sort(removeColumns_ordered.begin(), removeColumns_ordered.end(), [&RU](const Index& a, const Index& b) {
+      if (RU.get_column_dimension(a) == RU.get_column_dimension(b)) {
+        return a < b;
+      } else {
+        return RU.get_column_dimension(a) > RU.get_column_dimension(b);
+      }
+    });
   }
 };
 
