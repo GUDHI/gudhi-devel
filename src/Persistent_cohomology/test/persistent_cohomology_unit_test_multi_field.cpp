@@ -4,6 +4,9 @@
 #include <utility> // std::pair, std::make_pair
 #include <cmath> // float comparison
 #include <limits>
+#include <array>
+#include <tuple>
+#include <vector>
 
 #define BOOST_TEST_DYN_LINK
 #define BOOST_TEST_MODULE "persistent_cohomology_multi_field"
@@ -124,4 +127,69 @@ BOOST_AUTO_TEST_CASE(persistent_cohomology_multi_field_coeff_2_3) {
 
 BOOST_AUTO_TEST_CASE(persistent_cohomology_multi_field_coeff_3_4) {
   test_persistence_with_coeff_field(3, 4);
+}
+
+using FastST = Simplex_tree<Simplex_tree_options_fast_persistence>;
+
+void check_persistence_with_zero_products(const FastST& complex, bool extra_loop) {
+  using Interval = std::tuple<unsigned long, int, float, float>;
+  const float infinity = std::numeric_limits<float>::infinity();
+
+  for (float min_persistence : {0.0f, infinity}) {
+    BOOST_TEST_CONTEXT("extra_loop=" << extra_loop << ", min_persistence=" << min_persistence) {
+      FastST st(complex);
+      st.initialize_filtration();
+      Persistent_cohomology<FastST, Multi_field> pcoh(st);
+      pcoh.init_coefficients(2, 3);
+      pcoh.compute_persistent_cohomology(min_persistence);
+
+      std::vector<Interval> intervals;
+      for (const auto& pair : pcoh.get_persistent_pairs()) {
+        auto birth = std::get<0>(pair);
+        auto death = std::get<1>(pair);
+        intervals.emplace_back(std::get<2>(pair).get_ui(), st.dimension(birth), st.filtration(birth),
+                               death == st.null_simplex() ? infinity : st.filtration(death));
+      }
+
+      std::vector<Interval> expected{{6, 0, 0.0f, infinity}};
+      if (extra_loop) expected.emplace_back(6, 1, 1.0f, infinity);
+      if (min_persistence == 0) {
+        expected.emplace_back(2, 1, 0.0f, 1.0f);
+        expected.emplace_back(2, 1, 1.0f, 2.0f);
+        expected.emplace_back(3, 1, 0.0f, 2.0f);
+      }
+      std::sort(intervals.begin(), intervals.end());
+      std::sort(expected.begin(), expected.end());
+      BOOST_CHECK(intervals == expected);
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(persistent_cohomology_multi_field_zero_product_at_column_end) {
+  FastST st;
+  const std::array<int, 2> boundary[] = {{0, 1}, {1, 3}, {3, 4}, {2, 4}, {0, 2}};
+  for (const auto& edge : boundary) st.insert_simplex_and_subfaces(edge, 0);
+
+  // The boundary circle becomes twice the core of a Mobius band at filtration 1.
+  const std::array<int, 3> band[] = {{0, 2, 3}, {0, 3, 4}, {1, 2, 3}, {0, 1, 4}, {1, 2, 4}};
+  for (const auto& triangle : band) st.insert_simplex_and_subfaces(triangle, 1);
+  st.insert_simplex_and_subfaces({0, 1, 2}, 2);
+
+  BOOST_CHECK_EQUAL(st.num_simplices(), 21);
+  check_persistence_with_zero_products(st, false);
+}
+
+BOOST_AUTO_TEST_CASE(persistent_cohomology_multi_field_zero_product_inside_column) {
+  FastST st;
+  const std::array<int, 2> boundary[] = {{0, 4}, {1, 2}, {2, 3}, {3, 5}, {0, 5}, {1, 4}};
+  for (const auto& edge : boundary) st.insert_simplex_and_subfaces(edge, 0);
+
+  // This filtration also keeps an independent loop, exercising insertion before an existing coordinate.
+  const std::array<int, 3> triangles[] = {
+      {0, 1, 2}, {2, 3, 4}, {1, 3, 4}, {0, 2, 4}, {0, 3, 5}, {0, 1, 3}, {2, 4, 5}};
+  for (const auto& triangle : triangles) st.insert_simplex_and_subfaces(triangle, 1);
+  st.insert_simplex_and_subfaces({0, 1, 4}, 2);
+
+  BOOST_CHECK_EQUAL(st.num_simplices(), 28);
+  check_persistence_with_zero_products(st, true);
 }
