@@ -123,17 +123,18 @@ class SiRUP_methods {
 
       // Construct vector of earliest-highest pivot columns. Corresponds to "B" in paper.
       std::vector<Index> B = {columnIndex};
-      auto iitA = A_index.begin();
-      iitA++;
-      while (iitA != A_index.end() && !R.is_zero_column(*iitA)) {
-        Index b = R.get_pivot(*iitA);
+      auto itA = A_index.begin();
+      auto itAe = A_entry.begin();
+      itA++;
+      while (itA != A_index.end() && !R.is_zero_column(*itA)) {
+        Index b = R.get_pivot(*itA);
         if (b < R.get_pivot(B.back())) {
-          B.push_back(*iitA);
+          B.push_back(*itA);
         }
-        iitA++;
+        itA++;
       }
-      if (iitA != A_index.end()) {
-        B.push_back(*iitA);
+      if (itA != A_index.end()) {
+        B.push_back(*itA);
       }
 
       // Column addition case 1: column has not been added to other columns
@@ -149,17 +150,19 @@ class SiRUP_methods {
       }
       // Column addition case 2: column has been added to other columns
       else {
-        iitA = A_index.end();
-        iitA--;
+        itA = A_index.end();
+        itAe = A_entry.end();
+        itA--;
+        itAe--;
         bool targetInB = false;
         bool targetIsZeroCol = false;
-        while (iitA != A_index.begin()) {
+        while (itA != A_index.begin()) {
           auto itB = B.begin();
 
           // Case 2.1: target is zero column
-          if (R.is_zero_column(*iitA)) {
+          if (R.is_zero_column(*itA)) {
             itB = std::prev(B.end());
-            if (*itB == *iitA) {
+            if (*itB == *itA) {
               itB--;
               targetInB = true;
             }
@@ -168,20 +171,21 @@ class SiRUP_methods {
 
           // Case 2.2: target is nonzero column
           else {
-            Index k = R.get_pivot(*iitA);
-            while ((R.get_pivot(*iitA) > k) && (R.get_pivot(*itB) != -1)) {
+            Index k = R.get_pivot(*itA);
+            while ((R.get_pivot(*itA) > k) && (R.get_pivot(*itB) != -1)) {
               itB++;
             }
-            if (*itB == M::get_row_index(*iitA)) {
+            if (*itB == M::get_row_index(*itA)) {
               itB--;
               targetInB = true;
             }
           }
 
           // Perform addition (backwards on U)
-          R.add_to(*itB, *iitA);
-          U.add_to(*iitA, *itB);
-          iitA--;
+          R.multiply_target_and_add_to(*itB, *itAe, *itA);
+          U.multiply_target_and_add_to(*itA, *itAe, *itB);
+          itA--;
+          itAe--;
         }
       }
 
