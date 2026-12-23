@@ -135,6 +135,60 @@ class SiRUP_methods {
       if (iitA != A_index.end()) {
         B.push_back(*iitA);
       }
+
+      // Column addition case 1: column has not been added to other columns
+      if (A_index.size() == 1) {
+        if (!R.is_zero_column(columnIndex)) {
+          auto& itBar = RU.indexToBar_.at(columnIndex);
+          itBar->death = nullDeath;
+          RU.indexToBar_.try_emplace(itBar->birth,
+                                     itBar);  // Ask Hannah: is this necessary?
+        } else {
+          RU.barcode_.erase(RU.indexToBar_[columnIndex]);
+        }
+      }
+      // Column addition case 2: column has been added to other columns
+      else {
+        iitA = A_index.end();
+        iitA--;
+        bool targetInB = false;
+        bool targetIsZeroCol = false;
+        while (iitA != A_index.begin()) {
+          auto itB = B.begin();
+
+          // Case 2.1: target is zero column
+          if (R.is_zero_column(*iitA)) {
+            itB = std::prev(B.end());
+            if (*itB == *iitA) {
+              itB--;
+              targetInB = true;
+            }
+            targetIsZeroCol = true;
+          }
+
+          // Case 2.2: target is nonzero column
+          else {
+            Index k = R.get_pivot(*iitA);
+            while ((R.get_pivot(*iitA) > k) && (R.get_pivot(*itB) != -1)) {
+              itB++;
+            }
+            if (*itB == M::get_row_index(*iitA)) {
+              itB--;
+              targetInB = true;
+            }
+          }
+
+          // Perform addition (backwards on U)
+          R.add_to(*itB, *iitA);
+          U.add_to(*iitA, *itB);
+          iitA--;
+        }
+      }
+
+      // Ensure columns are zero
+      R.zero_column(columnIndex);
+      U.zero_column(columnIndex);
+      removedColumns.insert(columnIndex);
     }
   }
 };
