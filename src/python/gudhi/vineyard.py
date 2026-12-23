@@ -119,9 +119,9 @@ class Vineyard(t.Vineyard_interface):
     def initialize(
         self,
         filtered_cpx: Optional[SimplexTree | CubicalComplex | PeriodicCubicalComplex] = None,
-        boundaries: Optional[list[np.ndarray]] = None,
-        dimensions: Optional[np.ndarray] = None,
-        filtration_values: Optional[np.ndarray] = None,
+        boundaries: Optional[list[ArrayLike]] = None,
+        dimensions: Optional[ArrayLike] = None,
+        filtration_values: Optional[ArrayLike] = None,
         number_of_updates: int = 0,
         store_max_pers_dim: bool = True,
     ) -> list[np.ndarray]:
@@ -139,15 +139,15 @@ class Vineyard(t.Vineyard_interface):
             The cells in the boundaries have to be indexed by their own position in the list.
             E.g., `[[], [], [], [0, 1], [0, 2], [1, 2], [3, 4, 5]]`, represents the filtration containing a triangle
             and all its faces. Defaults to `None`.
-        :type boundaries: list[np.ndarray] or `None`
+        :type boundaries: list[ArrayLike] or `None`
         :param dimensions: Array of the dimensions of the cells represented in `boundaries`. Has to be provided if
             `boundaries` is provided, and such that `dimensions[i]` corresponds to the dimension of `boundaries[i]`.
             Defaults to `None`.
-        :type dimensions: np.ndarray or `None`
+        :type dimensions: ArrayLike or `None`
         :param filtration_values: Array of the filtration values of the cells represented in `boundaries`. Has to be
             provided if `boundaries` is provided, and such that `filtration_values[i]` corresponds to the filtration
             value of `boundaries[i]`. Defaults to `None`.
-        :type filtration_values: np.ndarray or `None`
+        :type filtration_values: ArrayLike or `None`
         :param number_of_updates: Optional (for optimization purposes). Will allocate memory space for
             `number_of_updates` additional steps in the vineyard after initialization. Defaults to 0.
         :type number_of_updates: int, optional
@@ -179,13 +179,20 @@ class Vineyard(t.Vineyard_interface):
             raise ValueError(
                 "Either a filtered complex or (boundaries/dimensions/filtration values) should be not `None`."
             )
-        super()._initialize(boundaries, dimensions, filtration_values, number_of_updates, store_max_pers_dim)
+        boundaries = [np.asarray(b) for b in boundaries]
+        super()._initialize(
+            boundaries,
+            np.asarray(dimensions),
+            np.asarray(filtration_values),
+            number_of_updates,
+            store_max_pers_dim,
+        )
         return self.get_current_vineyard_view()
 
     def discrete_initialize(
         self,
-        boundaries: list[np.ndarray],
-        dimensions: np.ndarray,
+        boundaries: list[ArrayLike],
+        dimensions: ArrayLike,
         is_before_in_filtration: Callable[[int, int], bool],
         number_of_updates: int = 0,
         store_max_pers_dim: bool = True,
@@ -199,10 +206,10 @@ class Vineyard(t.Vineyard_interface):
             The cells in the boundaries have to be indexed by their own position in the list.
             E.g., `[[], [], [], [0, 1], [0, 2], [1, 2], [3, 4, 5]]`, represents the filtration containing a triangle
             and all its faces.
-        :type boundaries: list[np.ndarray]
+        :type boundaries: list[ArrayLike]
         :param dimensions: Array of the dimensions of the cells represented in `boundaries`, such that `dimensions[i]`
             corresponds to the dimension of `boundaries[i]`.
-        :type dimensions: np.ndarray
+        :type dimensions: ArrayLike
         :param is_before_in_filtration: Callable that takes two integers `i` and `j` as input and returns `True` if
             and only if `boundaries[i]` has to appear before `boundaries[j]` in the filtration.
             Returns `False` otherwise.
@@ -218,13 +225,20 @@ class Vineyard(t.Vineyard_interface):
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
         """
-        super()._initialize(boundaries, dimensions, is_before_in_filtration, number_of_updates, store_max_pers_dim)
+        boundaries = [np.asarray(b) for b in boundaries]
+        super()._initialize(
+            boundaries,
+            np.asarray(dimensions),
+            is_before_in_filtration,
+            number_of_updates,
+            store_max_pers_dim,
+        )
         return self.get_current_vineyard_view()
 
     def update(
         self,
         filtered_cpx: Optional[SimplexTree | CubicalComplex | PeriodicCubicalComplex] = None,
-        filtration_values: Optional[np.ndarray] = None,
+        filtration_values: Optional[ArrayLike] = None,
     ) -> list[np.ndarray]:
         """Adds a layer to the current vineyard by updating the persistence diagram such that it corresponds to the
         given filtration. Meant to be used with :meth:`initialize`.
@@ -237,7 +251,7 @@ class Vineyard(t.Vineyard_interface):
         :param filtration_values: Array of new filtration values such that `filtration_values[i]` corresponds to
             the new value for `boundaries[i]` provided to :meth:`initialize`. If `boundaries` was not provided to
             :meth:`initialize`, provide the argument `filtered_cpx` instead. Defaults to `None`.
-        :type filtration_values: np.ndarray or `None`
+        :type filtration_values: ArrayLike or `None`
         :raises ValueError: If both `filtered_cpx` and `filtration_values` are provided or none of both.
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
@@ -254,7 +268,7 @@ class Vineyard(t.Vineyard_interface):
             raise ValueError(
                 "Either a filtered complex or filtration values should be not `None`."
             )
-        super()._update(filtration_values)
+        super()._update(np.asarray(filtration_values))
         return self.get_current_vineyard_view()
 
     def discrete_update(

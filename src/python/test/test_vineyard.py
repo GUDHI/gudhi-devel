@@ -56,28 +56,18 @@ def _update_test_complex_1_step_2(st):
 
 
 def _get_test_complex_2():
-    bc = [
-        np.array([]),
-        np.array([]),
-        np.array([]),
-        np.array([0, 1]),
-        np.array([1, 2]),
-        np.array([0, 2]),
-        np.array([3, 4, 5]),
-        np.array([]),
-        np.array([1, 7]),
-    ]
-    dc = np.array([0, 0, 0, 1, 1, 1, 2, 0, 1])
-    fc = np.array([1.0, 2.0, 1.0, 6.0, 4.0, 3.0, np.inf, np.inf, np.inf])
+    bc = [[], [], [], [0, 1], [1, 2], [0, 2], [3, 4, 5], [], [1, 7]]
+    dc = [0, 0, 0, 1, 1, 1, 2, 0, 1]
+    fc = [1.0, 2.0, 1.0, 6.0, 4.0, 3.0, np.inf, np.inf, np.inf]
     return (bc, dc, fc)
 
 
 def _update_test_complex_2_step_1():
-    return np.array([1.0, 1.0, 2.0, 3.0, 4.0, 6.0, 6.0, 7.0, 7.0])
+    return [1.0, 1.0, 2.0, 3.0, 4.0, 6.0, 6.0, 7.0, 7.0]
 
 
 def _update_test_complex_2_step_2():
-    return np.array([0.0, -1.0, 1.0, 1.0, 3.0, 4.0, 4.0, 6.0, 6.0])
+    return [0.0, -1.0, 1.0, 1.0, 3.0, 4.0, 4.0, 6.0, 6.0]
 
 
 def test_vineyard():
@@ -188,7 +178,10 @@ def test_discrete_vineyard():
     fil[2] = _update_test_complex_2_step_2()
 
     for i in range(3):
-        v_pers = [(fil[i][int(b)], fil[i][int(d)] if d != np.inf else d) for b, d in vineyard[:, i, :]]
+        v_pers = [
+            (fil[i][int(b)], fil[i][int(d)] if d != np.inf else d)
+            for b, d in vineyard[:, i, :]
+        ]
         assert len(pers[i]) == len(v_pers)
 
         pers[i].sort()
@@ -873,12 +866,10 @@ def test_rips_vineyard():
 
 
 def test_rips_vineyard_complex():
-    points = np.array(
-        [
-            [[0.0, 0.0], [1.0, 1.0], [1.0, 2.0], [3.0, 3.0]],
-            [[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [3.0, 4.0]],
-        ]
-    )
+    points = [
+        [[0.0, 0.0], [1.0, 1.0], [1.0, 2.0], [3.0, 3.0]],
+        [[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [3.0, 4.0]],
+    ]
     simplices = [
         np.array([], dtype=np.uint32),
         np.array([], dtype=np.uint32),
@@ -895,7 +886,7 @@ def test_rips_vineyard_complex():
         np.array([1, 3], dtype=np.uint32),
         np.array([2, 3], dtype=np.uint32),
     ]
-    dimensions = np.array([0, 0, 0, 0, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1])
+    dimensions = [0, 0, 0, 0, 2, 2, 1, 2, 1, 1, 2, 1, 1, 1]
 
     rvy = PointCloudRipsVineyard.from_tensors(points)
     cpx, dims = rvy.get_complex()
@@ -906,20 +897,20 @@ def test_rips_vineyard_complex():
     np.testing.assert_equal(dimensions, dims)
 
     simplices = [
-        np.array([0]),
-        np.array([1]),
-        np.array([2]),
-        np.array([3]),
-        np.array([0, 1, 2]),
-        np.array([0, 1, 3]),
-        np.array([0, 1]),
-        np.array([0, 2, 3]),
-        np.array([0, 2]),
-        np.array([0, 3]),
-        np.array([1, 2, 3]),
-        np.array([1, 2]),
-        np.array([1, 3]),
-        np.array([2, 3]),
+        [0],
+        [1],
+        [2],
+        [3],
+        [0, 1, 2],
+        [0, 1, 3],
+        [0, 1],
+        [0, 2, 3],
+        [0, 2],
+        [0, 3],
+        [1, 2, 3],
+        [1, 2],
+        [1, 3],
+        [2, 3],
     ]
 
     cpx, dims = rvy.get_complex(as_vertices=True)
@@ -931,12 +922,10 @@ def test_rips_vineyard_complex():
 
 
 def test_rips_vineyard_points():
-    points = np.array(
-        [
-            [[0.0, 0.0], [1.0, 1.0], [1.0, 2.0], [3.0, 3.0]],
-            [[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [3.0, 4.0]],
-        ]
-    )
+    points = [
+        [[0.0, 0.0], [1.0, 1.0], [1.0, 2.0], [3.0, 3.0]],
+        [[1.0, 1.0], [2.0, 1.0], [2.0, 2.0], [3.0, 4.0]],
+    ]
 
     rvy = PointCloudRipsVineyard.from_tensors(points)
     with pytest.raises(NotImplementedError):
@@ -955,12 +944,10 @@ def test_rips_vineyard_points():
 
 
 def test_rips_vineyard_cycles():
-    points = np.array(
-        [
-            [[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [3.0, 3.0]],
-            [[0.0, 0.0], [3.0, 0.0], [0.0, 2.0], [3.0, 3.0]],
-        ]
-    )
+    points = [
+        [[0.0, 0.0], [1.0, 0.0], [0.0, 2.0], [3.0, 3.0]],
+        [[0.0, 0.0], [3.0, 0.0], [0.0, 2.0], [3.0, 3.0]],
+    ]
 
     rvy = PointCloudRipsVineyard.from_tensors(points)
     with pytest.raises(NotImplementedError):
