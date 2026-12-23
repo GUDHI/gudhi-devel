@@ -54,11 +54,12 @@ inline Index assign_keys_(FilteredComplex& complex, Index start, Dimension maxDi
 /**
  * @ingroup vineyard
  *
- * @brief Builds a boundary matrix from the given matrix.
+ * @brief Builds a boundary matrix from the given filtered complex (e.g. a @ref Gudhi::Simplex_tree or a
+ * @ref Gudhi::cubical_complex::Bitmap_cubical_complex).
  *
- * @tparam FilteredComplex Complex type with following methods (see @ref FilteredComplex or @ref Gudhi::Simplex_tree
- * for method description): complex_simplex_range, skeleton_simplex_range, key, assign_key, dimension, filtration
- * and boundary_simplex_range. And the following types: Filtration_value and Simplex_key.
+ * @tparam FilteredComplex Complex type with following methods (see @ref FilteredComplex for method description):
+ * complex_simplex_range, skeleton_simplex_range, key, assign_key, dimension, filtration and boundary_simplex_range.
+ * And the following types: Filtration_value and Simplex_key.
  * @tparam Filtration_value Filtration value type for the boundary matrix. `FilteredComplex::Filtration_value` has
  * to be convertible into it. Default value: FilteredComplex::Filtration_value.
  * @tparam Index Index type for the boundary matrix. Has to be an integer type and big enough to count all cells in
@@ -113,9 +114,9 @@ inline void build_boundary_matrix_from_complex(FilteredComplex& complex, std::ve
  * version and then only modified the filtration values of the complex and therefore don't need to recompute the
  * boundaries.
  *
- * @tparam FilteredComplex Complex type with following methods (see @ref FilteredComplex or @ref Gudhi::Simplex_tree
- * for method description): complex_simplex_range, skeleton_simplex_range, key, assign_key, dimension, filtration
- * and boundary_simplex_range. And the following types: Filtration_value and Simplex_key.
+ * @tparam FilteredComplex Complex type with following methods (see @ref FilteredComplex for method description):
+ * complex_simplex_range, skeleton_simplex_range, key, assign_key, dimension, filtration and boundary_simplex_range.
+ * And the following types: Filtration_value and Simplex_key.
  * @tparam Filtration_value Filtration value type for the boundary matrix. `FilteredComplex::Filtration_value` has
  * to be convertible into it. Default value: FilteredComplex::Filtration_value.
  * @param[in] complex Complex to convert.
