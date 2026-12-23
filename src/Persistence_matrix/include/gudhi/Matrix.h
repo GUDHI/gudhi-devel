@@ -46,6 +46,7 @@
 #include <gudhi/Persistence_matrix/chain_pairing.h>
 #include <gudhi/Persistence_matrix/chain_vine_swap.h>
 #include <gudhi/Persistence_matrix/chain_rep_cycles.h>
+#include <gudhi/Persistence_matrix/sirup.h>
 
 #include <gudhi/Persistence_matrix/Base_matrix.h>
 #include <gudhi/Persistence_matrix/Base_matrix_with_column_compression.h>
@@ -1059,7 +1060,7 @@ class Matrix
    * "remove_maximal_cell(cellID, {})" will be faster than @ref remove_last().
    *
    * See also @ref remove_last (for removing at the highest index), @ref insert_maximal_cell (for the complementary
-   * action).
+   * action), @ref remove_maximal_cell_sirup (for the same action performed in a different way).
    *
    * @param cellIndex @ref IDIdx index of the cell to remove
    * @param columnsToSwap Vector of @ref IDIdx indices of the cells coming after @p cellIndex in the filtration.
@@ -1082,6 +1083,44 @@ class Matrix
    * "remove_maximal_cell(cellID, {})" instead allows to skip the search.
    */
   void remove_last();
+  /**
+   * @brief Removes a specific maximal cell from the matrix, ensuring matrix is still reduced and maintaining correct
+   * representative cycles. Does not check if the cell is maximal. Only available for @ref boundarymatrix "RU matrices"
+   * and if @ref PersistenceMatrixOptions::has_vine_update is true, if @ref
+   * PersistenceMatrixOptions::can_retrieve_representative_cycles is true, if @ref
+   * PersistenceMatrixOptions::has_column_and_row_swaps is true, if @ref PersistenceMatrixOptions::has_removable_columns
+   * is true, and if @ref PersistenceMatrixOptions::has_column_pairings is true. Uses the simplicial removal update
+   * procedure (see @cite sirup) to perform specific column additions, moves the requested column and row to the end of
+   * the matrix, and resizes the matrix.
+   *
+   * See also @ref remove_maximal_cell and @ref remove_column.
+   *
+   * See @cite sirup for more information about the update procedure.
+   *
+   * @param columnIndex @ref IDIdx index of the cell to remove
+   */
+  void remove_maximal_cell_sirup(Index columnIndex);
+  /**
+   * @brief Removes a collection of cells from the matrix, ensuring matrix is still reduced and maintaining correct
+   * representative cycles. Does not check if the indices of cells are (unions of) upper stars. Only available for @ref
+   * boundarymatrix "RU matrices" and if @ref PersistenceMatrixOptions::has_vine_update is true, if @ref
+   * PersistenceMatrixOptions::can_retrieve_representative_cycles is true, if @ref
+   * PersistenceMatrixOptions::has_column_and_row_swaps is true, if @ref PersistenceMatrixOptions::has_removable_columns
+   * is true, and if @ref PersistenceMatrixOptions::has_column_pairings is true. Uses the simplicial removal update
+   * procedure (see @cite sirup) to perform specific column additions, moves the requested columns and rows to the end
+   * of the matrix, and resizes the matrix.
+   *
+   * See also @ref remove_maximal_cell and @ref remove_column.
+   *
+   * See @cite sirup for more information about the update procedure.
+   *
+   * @param removeColumns Vector of @ref IDIdx "cell indices" to be removed
+   * @param is_index_updated Boolean indicating if indices in @p removeColumns are relatively updated or fixed: if true
+   * every index is the position after all indices before it have been dropped (and so there may be repeated values in
+   * @p removeColumns), and if false every index is as in a fixed ordering (and so all entries in @p removeColumns are
+   * unique).
+   */
+  void remove_maximal_cell_sirup(const std::vector<Index> removeColumns, bool is_index_updated);
 
   /**
    * @brief Returns the maximal dimension of a cell stored in the matrix. Only available for
@@ -1901,6 +1940,17 @@ inline void Matrix<PersistenceMatrixOptions>::remove_last()
                 "'remove_last' is not available for the chosen options.");
 
   matrix_.remove_last();
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::remove_maximal_cell_sirup(Index columnIndex) {
+  matrix_.remove_maximal_cell_sirup(columnIndex);
+}
+
+template <class PersistenceMatrixOptions>
+inline void Matrix<PersistenceMatrixOptions>::remove_maximal_cell_sirup(const std::vector<Index> removeColumns,
+                                                                        bool is_index_updated) {
+  matrix_.remove_maximal_cell_sirup(removeColumns, is_index_updated);
 }
 
 template <class PersistenceMatrixOptions>

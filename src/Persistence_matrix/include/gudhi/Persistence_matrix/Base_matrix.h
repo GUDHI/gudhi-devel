@@ -221,6 +221,16 @@ class Base_matrix : public Master_matrix::template Base_swap_option<Base_matrix<
   void erase_empty_row(Index rowIndex);
 
   /**
+   * @brief Erases an empty column.
+   *
+   * @warning The removed column is assumed to be empty. If it is not the case, the deleted column entries are not
+   * removed from their rows.
+   *
+   * @param columnIndex Column index of the empty row.
+   */
+  void erase_empty_column(Index columnIndex);
+
+  /**
    * @brief Returns the current number of columns in the matrix.
    *
    * @return The number of columns.
@@ -520,6 +530,15 @@ inline void Base_matrix<Master_matrix>::erase_empty_row(Index rowIndex)
                 Master_matrix::Option_list::has_map_column_container) {
     Swap_opt::_erase_row(rowIndex);
   }
+}
+
+template <class Master_matrix>
+inline void Base_matrix<Master_matrix>::erase_empty_column(Index columnIndex) {
+  auto it = matrix_.begin() + columnIndex;
+  for (int i = columnIndex + 1; i < get_number_of_columns(); i++) {
+    this->swap_columns(i - 1, i);
+  }
+  remove_last();
 }
 
 template <class Master_matrix>

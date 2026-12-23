@@ -281,6 +281,8 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
    * See also @ref remove_maximal_cell.
    */
   void remove_last();
+  void remove_maximal_cell_sirup(Index columnIndex);
+  void remove_maximal_cell_sirup(std::vector<Index> removeColumns, bool is_index_updated);
 
   /**
    * @brief Returns the maximal dimension of a cell stored in the matrix.
@@ -460,6 +462,7 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
   friend Rep_opt;                    // direct access to the two matrices
   friend Swap_opt;                   // direct access to the two matrices, pivotToColumnIndex_
   friend RU_pairing<Master_matrix>;  // direct access to positionToID_
+  friend class SiRUP_methods<Master_matrix>;  // direct access to operators_, reducedMatrixR_, mirrorMatrixU_
 
   R_matrix reducedMatrixR_; /**< R. */
   // TODO: make U not accessible by default and add option to enable access? Inaccessible, it
@@ -697,6 +700,19 @@ inline void RU_matrix<Master_matrix>::remove_last()
   if constexpr (!Master_matrix::Option_list::has_column_pairings) {
     positionToID_.erase(nextEventIndex_);
   }
+}
+
+template <class Master_matrix>
+inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(Index columnIndex) {
+  std::vector<Index> removeColumns;
+  removeColumns.push_back(columnIndex);
+  SiRUP_methods<Master_matrix>::remove_maximal_cell(*this, removeColumns, false);
+}
+
+template <class Master_matrix>
+inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(std::vector<Index> removeColumns,
+                                                                bool is_index_updated) {
+  SiRUP_methods<Master_matrix>::remove_maximal_cell(*this, removeColumns, is_index_updated);
 }
 
 template <class Master_matrix>
