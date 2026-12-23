@@ -462,6 +462,7 @@ class RU_matrix : public Master_matrix::RU_pairing_option,
   friend Rep_opt;                    // direct access to the two matrices
   friend Swap_opt;                   // direct access to the two matrices, pivotToColumnIndex_
   friend RU_pairing<Master_matrix>;  // direct access to positionToID_
+  friend class SiRUP_methods<Master_matrix>;  // direct access to operators_, reducedMatrixR_, mirrorMatrixU_
 
   R_matrix reducedMatrixR_; /**< R. */
   // TODO: make U not accessible by default and add option to enable access? Inaccessible, it
