@@ -190,6 +190,35 @@ class SiRUP_methods {
       U.zero_column(columnIndex);
       removedColumns.insert(columnIndex);
     }
+
+    // Step 2: Clear the rows and columns
+    int shift = 0;
+
+    // Swap all rows in one sweep
+    if (removedColumns.size() > 0) {
+      auto it_rc = removedColumns.begin();
+      bool at_rc_end = false;
+      for (int i = *it_rc; i < size_input; i++) {
+        if (!at_rc_end && *it_rc == i) {
+          shift += 1;
+          it_rc++;
+          if (it_rc == removedColumns.end()) {
+            at_rc_end = true;
+          }
+        } else {
+          U.swap_rows(i - shift, i);
+          R.swap_rows(i - shift, i);
+        }
+      }
+    }
+
+    // Erase all columns in one sweep
+    shift = 0;
+    for (Index columnIndex : removedColumns) {
+      R.erase_empty_column(columnIndex - shift);
+      U.erase_empty_column(columnIndex - shift);
+      shift++;
+    }
   }
 };
 
