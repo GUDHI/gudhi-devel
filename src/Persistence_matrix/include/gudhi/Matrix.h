@@ -1415,7 +1415,7 @@ class Matrix
   /**
    * @brief Only available if @ref PersistenceMatrixOptions::has_vine_update is true and if it is either a boundary
    * matrix or @ref PersistenceMatrixOptions::column_indexation_type is set to @ref Column_indexation_types::POSITION.
-   * Does the same than @ref vine_swap, but assumes that the swap is non trivial and therefore skips a part of the case
+   * Does the same as @ref vine_swap, but assumes that the swap is non trivial and therefore skips a part of the case
    * study.
    *
    * @param index @ref PosIdx index of the first cell to swap. The second one has to be at `index + 1`. Recall that for
@@ -1427,7 +1427,7 @@ class Matrix
   /**
    * @brief Only available if @ref PersistenceMatrixOptions::has_vine_update is true and if it is either a
    * @ref chainmatrix "chain matrix" or @ref PersistenceMatrixOptions::column_indexation_type is set to
-   * @ref Column_indexation_types::IDENTIFIER. Does the same than @ref vine_swap, but assumes that the swap is
+   * @ref Column_indexation_types::IDENTIFIER. Does the same as @ref vine_swap, but assumes that the swap is
    * non-trivial and therefore skips a part of the case study.
    *
    * @param columnIndex1 @ref MatIdx index of the first cell with @ref PosIdx \f$ i \f$.

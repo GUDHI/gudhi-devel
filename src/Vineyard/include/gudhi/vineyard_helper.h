@@ -74,8 +74,7 @@ inline Index assign_keys_(FilteredComplex& complex, Index start, Dimension maxDi
  * @param maxDimension Maximal dimension to take into account: all cells of dimension strictly higher are ignored.
  * Default: `std::numeric_limits<Dimension>::max()`.
  */
-template <class FilteredComplex, typename Filtration_value = typename FilteredComplex::Filtration_value,
-          typename Index = typename FilteredComplex::Simplex_key, typename Dimension = int>
+template <class FilteredComplex, typename Filtration_value, typename Index, typename Dimension>
 inline void build_boundary_matrix_from_complex(FilteredComplex& complex, std::vector<std::vector<Index> >& boundaries,
                                                std::vector<Dimension>& dimensions,
                                                std::vector<Filtration_value>& filtrationValues,
@@ -109,9 +108,8 @@ inline void build_boundary_matrix_from_complex(FilteredComplex& complex, std::ve
 /**
  * @ingroup vineyard
  *
- * @brief Same method than @ref build_boundary_matrix_from_complex(FilteredComplex&, std::vector<std::vector<Index> >&,
- * std::vector<Dimension>&, std::vector<Filtration_value>&), but only the filtration values are computed. The order of
- * the filtration values are the same than if computed with the other version. Usefull if one already called the other
+ * @brief Does the same as the other same named method, but only the filtration values are computed. The order of
+ * the filtration values are the same as if computed with the other version. Usefull if one already called the other
  * version and then only modified the filtration values of the complex and therefore don't need to recompute the
  * boundaries.
  *
@@ -126,7 +124,7 @@ inline void build_boundary_matrix_from_complex(FilteredComplex& complex, std::ve
  * @param maxDimension Maximal dimension to take into account: all cells of dimension strictly higher are ignored.
  * Default: `std::numeric_limits<int>::max()`.
  */
-template <class FilteredComplex, typename Filtration_value = typename FilteredComplex::Filtration_value>
+template <class FilteredComplex, typename Filtration_value>
 inline void build_boundary_matrix_from_complex(FilteredComplex& complex,
                                                std::vector<Filtration_value>& filtrationValues,
                                                int maxDimension = std::numeric_limits<int>::max()) {

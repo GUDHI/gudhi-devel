@@ -19,6 +19,8 @@
 #include <tbb/parallel_sort.h>
 #endif
 
+#include <boost/range/irange.hpp>
+
 #include <limits>
 #include <utility>    // for pair<>
 #include <algorithm>  // for sort
@@ -214,7 +216,6 @@ class Bitmap_cubical_complex : public T {
    **/
   typedef typename std::vector<Simplex_handle>::iterator Boundary_simplex_iterator;
   typedef typename std::vector<Simplex_handle> Boundary_simplex_range;
-  typedef typename std::vector<Simplex_handle> Complex_simplex_range;
 
   /**
    * Range of all the cells in filtration order.
@@ -233,10 +234,8 @@ class Bitmap_cubical_complex : public T {
    **/
   Boundary_simplex_range boundary_simplex_range(Simplex_handle sh) { return this->get_boundary_of_a_cell(sh); }
 
-  Complex_simplex_range complex_simplex_range() {
-    Complex_simplex_range res(T::data.size());
-    std::iota(res.begin(), res.end(), 0);
-    return res;
+  auto complex_simplex_range() {
+    return boost::irange<Simplex_handle>(0, T::data.size());
   }
 
   /**

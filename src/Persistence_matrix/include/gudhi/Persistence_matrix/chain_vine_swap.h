@@ -263,7 +263,7 @@ class Chain_vine_swap
                   std::function<bool(Pos_index, Pos_index)> deathComparator = _no_G_death_comparator);
 
   /**
-   * @brief Does the same than @ref vine_swap, but assumes that the swap is non trivial and
+   * @brief Does the same as @ref vine_swap, but assumes that the swap is non trivial and
    * therefore skips a part of the case study.
    *
    * @param columnIndex1 @ref MatIdx index of the first cell with @ref PosIdx \f$ i \f$.

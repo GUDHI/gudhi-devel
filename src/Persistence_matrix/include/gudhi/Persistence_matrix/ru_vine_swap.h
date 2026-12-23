@@ -196,7 +196,7 @@ class RU_vine_swap
   RU_vine_swap() = default;
 
   /**
-   * @brief Does the same than @ref vine_swap, but assumes that the swap is non trivial and
+   * @brief Does the same as @ref vine_swap, but assumes that the swap is non trivial and
    * therefore skips a part of the case study.
    *
    * @param index @ref PosIdx index of the first cell to swap. The second one has to be at `position + 1`.

@@ -140,7 +140,7 @@ int main() {
   st.clear();
   // builds a new rips complex from the second point cloud. As the point cloud represents exactly the same points
   // than before just with new filtration values and in the exact same order, with no threshold, the new complex will
-  // be exactly the same than before just with new filtration values.
+  // be exactly the same as before just with new filtration values.
   build_rips_complex(st, point_cloud_2());
   filtrationValues.clear();
   // retrieves the new filtration values such that the order corresponds to the order of `boundaries`.

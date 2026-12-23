@@ -554,7 +554,7 @@ class Position_to_index_overlay
 
   /**
    * @brief Only available if @ref PersistenceMatrixOptions::has_vine_update is true.
-   * Does the same than @ref vine_swap, but assumes that the swap is non trivial and
+   * Does the same as @ref vine_swap, but assumes that the swap is non trivial and
    * therefore skips a part of the case study.
    *
    * @param position @ref PosIdx index of the first cell to swap. The second one has to be at `position + 1`.

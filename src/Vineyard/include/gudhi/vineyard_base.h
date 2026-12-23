@@ -259,7 +259,7 @@ class Vineyard_base {
 
   /**
    * @brief Updates the stored barcode with the new given filtration values. The underlying complex is assumed to be
-   * the same than at initialization.
+   * the same as at initialization.
    *
    * The update is done with vine swaps, which not only will be more performant than recomputing from scratch
    * (if the new filtration is close enough to the previous one, i.e. there are not too many swaps), but
@@ -332,6 +332,8 @@ class Vineyard_base {
 
   /**
    * @brief Returns the current barcode in the form of a read only random access range with it's usual methods.
+   * Each element in the range is a @ref Bar, so more precisely a @ref Gudhi::persistence_matrix::Persistence_interval
+   * with template parameters < @ref Dimension, @ref Index >.
    */
   auto get_current_barcode() {
     const auto& barcode = matrix_.get_current_barcode();
