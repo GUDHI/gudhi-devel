@@ -46,6 +46,7 @@
 #include <gudhi/Persistence_matrix/chain_pairing.h>
 #include <gudhi/Persistence_matrix/chain_vine_swap.h>
 #include <gudhi/Persistence_matrix/chain_rep_cycles.h>
+#include <gudhi/Persistence_matrix/sirup.h>
 
 #include <gudhi/Persistence_matrix/Base_matrix.h>
 #include <gudhi/Persistence_matrix/Base_matrix_with_column_compression.h>

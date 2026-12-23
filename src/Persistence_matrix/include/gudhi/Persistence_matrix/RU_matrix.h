@@ -702,11 +702,17 @@ inline void RU_matrix<Master_matrix>::remove_last()
 }
 
 template <class Master_matrix>
-inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(Index columnIndex) {}
+inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(Index columnIndex) {
+  std::vector<Index> removeColumns;
+  removeColumns.push_back(columnIndex);
+  SiRUP_methods<Master_matrix>::remove_maximal_cell(*this, removeColumns, false);
+}
 
 template <class Master_matrix>
 inline void RU_matrix<Master_matrix>::remove_maximal_cell_sirup(std::vector<Index> removeColumns,
-                                                                bool is_index_updated) {}
+                                                                bool is_index_updated) {
+  SiRUP_methods<Master_matrix>::remove_maximal_cell(*this, removeColumns, is_index_updated);
+}
 
 template <class Master_matrix>
 inline typename RU_matrix<Master_matrix>::Dimension RU_matrix<Master_matrix>::get_max_dimension() const
