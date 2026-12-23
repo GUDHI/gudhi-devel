@@ -49,7 +49,7 @@ class SiRUP_methods {
   };
 
  public:
-  static void remove_maximal_cell(Master_RU_matrix& RU, std::vector<Index> removeColumns, bool is_index_updated) {
+  static void remove_maximal_cell(Master_RU_matrix& RU, const std::vector<Index> removeColumns, bool is_index_updated) {
     static_assert(Master_matrix::Option_list::has_removable_columns,
                   "'remove_maximal_cell' is not implemented for the chosen options.");
 
