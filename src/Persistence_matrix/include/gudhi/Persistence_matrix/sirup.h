@@ -219,6 +219,22 @@ class SiRUP_methods {
       U.erase_empty_column(columnIndex - shift);
       shift++;
     }
+
+    // Step 3: Recompute barcode
+    RU.barcode_.clear();
+    RU.indexToBar_.clear();
+
+    for (Index i = 0; i < size_output; i++) {
+      if (!(R.is_zero_column(i))) {
+        auto temp = R.get_pivot(i);
+        auto& barIt = RU.indexToBar_.at(R.get_pivot(i));
+        barIt->death = i;
+        RU.indexToBar_.try_emplace(i, barIt);
+      } else {
+        RU._add_bar(RU.get_column_dimension(i), i);
+        RU.barcode_.back().death = nullDeath;
+      }
+    }
   }
 };
 
