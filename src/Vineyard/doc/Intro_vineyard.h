@@ -130,6 +130,9 @@ namespace vineyard {
  * @ref Gudhi::persistence_matrix::PersistenceMatrixOptions::has_column_pairings "has_column_pairings" option).
  * See \gudhi_example_link{Persistence_matrix,example_vine_swaps.cpp} for an example.
  *
+ * For something intermediate, one can also use @ref Vineyard_base directly which interfaces
+ * @ref Gudhi::persistence_matrix::Matrix for the particular case of vineyard.
+ *
  * \section vineyardexamples Examples
  *
  * \subsection vyminusage Minimalistic example

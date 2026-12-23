@@ -44,6 +44,10 @@ namespace vineyard {
 template <typename T, typename Dimension>
 class Vine {
  public:
+  // TODO: This version stores all pair at each layer explicitly. That is meaningful as long as the vineyard is
+  // computed from the filtration values which varies for every point at each step. But in the case with very low
+  // value variation (e.g. the by-index-swap), it is very wasteful. It would be good to have another version where
+  // only variations are stored instead for that usecase.
   using Coordinate = std::array<T, 2>;                  /**< Vine coordinate type. Array of 2 elements. */
   using Coordinate_container = std::vector<Coordinate>; /**< Vector of Coordinate. */
 
