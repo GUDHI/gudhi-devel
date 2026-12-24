@@ -137,17 +137,18 @@ class Vineyard_interface {
     }
   }
 
-  void update(nb::ndarray<const value_type, nb::ndim<1>> filtrationValues) {
+  template <typename F>
+  void update(nb::ndarray<const F, nb::ndim<1>> filtrationValues) {
     if (discrete_)
       throw std::logic_error(
           "Update with filtration values is only possible when the vineyard was initialized with filtration values.");
     {
       nb::gil_scoped_release release;
-      vineyard_.update(Range<value_type>(filtrationValues));
+      vineyard_.update(Range<F>(filtrationValues));
     }
   }
 
-  void update(int i, bool store) {
+  void update_from_swap(int i, bool store) {
     if (!discrete_)
       throw std::logic_error(
           "Update without filtration values is only possible when the vineyard was initialized without filtration "
@@ -199,6 +200,11 @@ class Vineyard_interface {
     return ret;
   }
 
+  auto get_current_order() {
+    return _wrap_view_as_numpy_array(nb::find(*this), vineyard_.get_current_order(),
+                                     vineyard_.get_current_order().size());
+  }
+
  private:
   VB vineyard_;
   bool discrete_;
@@ -235,6 +241,8 @@ using PCC = Gudhi::cubical_complex::Periodic_cubical_complex_interface;
 NB_MODULE(_vineyard_ext, m) {
   m.attr("__license__") = "MIT";
 
+  // TODO: be more precise with double/float/int to be sure to avoid a copy?
+  // Or is the possible copy negligible compared to constructing the actual vineyard anyway?
   nb::class_<gvyi>(m, "Vineyard_interface")
       .def(nb::init<bool, typename gvyi::Dimension>())
       .def("_initialize", &gvyi::initialize<double, int>)
@@ -243,18 +251,26 @@ NB_MODULE(_vineyard_ext, m) {
       .def("_initialize_from_complex", &gvyi::initialize_from_complex<ST>)
       .def("_initialize_from_complex", &gvyi::initialize_from_complex<CC>)
       .def("_initialize_from_complex", &gvyi::initialize_from_complex<PCC>)
-      .def("_update", nb::overload_cast<nb::ndarray<const gvyi::value_type, nb::ndim<1>>>(&gvyi::update))
-      .def("_update", nb::overload_cast<int, bool>(&gvyi::update))
+      .def("_update", nb::overload_cast<nb::ndarray<const double, nb::ndim<1>>>(&gvyi::update<double>))
+      .def("_update", nb::overload_cast<nb::ndarray<const float, nb::ndim<1>>>(&gvyi::update<float>))
+      .def("_update", &gvyi::update_from_swap)
       .def("_update_from_complex", &gvyi::update_from_complex<ST>)
       .def("_update_from_complex", &gvyi::update_from_complex<CC>)
       .def("_update_from_complex", &gvyi::update_from_complex<PCC>)
       .def("_get_current_vineyard_view", &gvyi::get_current_vineyard_view)
+      .def("get_current_order", &gvyi::get_current_order, R"doc(
+Read-only 1D numpy array containing the current order of the cells in the stored filtration.
+`get_current_order()[i]` will return the index in the initializing matrix of the \f$ i^{th} \f$ cell in the discretized
+filtration. Just note that the cells are first ordered by dimension and then by filtration value for technical reasons
+(this does not impact the barcode), so what is meant by "discretized filtration" does correspond to the latter order,
+not the "real" filtration order.
+
+:rtype:  np.ndarray
+           )doc")
       .def("get_latest_representative_cycles", &gvyi::get_latest_representative_cycles, R"doc(
 The output is a dictionary of the form :code:`{(dim, idx) : cycle}`, such that:
 
-  - if `vy` = :meth:`get_current_vineyard_view`, then `vy[dim][idx][-1]` is the bar corresponding to `cycle`,
-  - if `vy` = :meth:`get_current_vineyard_view(dim=dim) <get_current_vineyard_view>`, then `vy[idx][-1]` is the \
-    bar corresponding to `cycle`,
+  - :meth:`get_current_vineyard_view`{(dim=dim)|[dim]}[idx][-1] is the bar corresponding to `cycle`
   - the cells contained in `cycle` are represented by their index in the original boundary container.
 
 :rtype:  dict[tuple[np.number, np.number], np.ndarray]

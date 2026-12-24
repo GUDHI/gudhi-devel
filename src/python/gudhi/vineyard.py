@@ -179,10 +179,10 @@ class Vineyard(t.Vineyard_interface):
             raise ValueError(
                 "Either a filtered complex or (boundaries/dimensions/filtration values) should be not `None`."
             )
-        boundaries = [np.asarray(b) for b in boundaries]
+        boundaries = [np.asarray(b, dtype=np.intc) for b in boundaries]
         super()._initialize(
             boundaries,
-            np.asarray(dimensions),
+            np.asarray(dimensions, dtype=np.intc),
             np.asarray(filtration_values),
             number_of_updates,
             store_max_pers_dim,
@@ -225,10 +225,10 @@ class Vineyard(t.Vineyard_interface):
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
         """
-        boundaries = [np.asarray(b) for b in boundaries]
+        boundaries = [np.asarray(b, dtype=np.intc) for b in boundaries]
         super()._initialize(
             boundaries,
-            np.asarray(dimensions),
+            np.asarray(dimensions, dtype=np.intc),
             is_before_in_filtration,
             number_of_updates,
             store_max_pers_dim,
@@ -286,7 +286,7 @@ class Vineyard(t.Vineyard_interface):
         :param store: The new layer is only effectively stored in the vineyard if this parameter is `True`.
             Default value: `False`.
         :type store: bool
-        :raises ValueError: If `i` is negative or higher or equal to the filtration size minus one.
+        :raises IndexError: If `i` is negative or higher or equal to the filtration size minus one.
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
         """
@@ -330,7 +330,7 @@ class Vineyard(t.Vineyard_interface):
         return vineyard[mask]
 
     def get_current_vineyard(
-        self, dim: Optional[int] = None, min_bar_length: np.number = -1
+        self, dim: Optional[int] = None, min_bar_length: np.number = -np.inf
     ) -> list[np.ndarray] | np.ndarray:
         """Returns a copy of the current vineyard. If no copy is desired, see :meth:`get_current_vineyard_view`.
         The format of the returned list is `dimension x vine number x update number x (birth, death)`, e.g.,
@@ -341,7 +341,9 @@ class Vineyard(t.Vineyard_interface):
             the first axes. Defaults to `None`.
         :type dim: int, optional
         :param min_bar_length: Optional. If provided, only vines with at least one coordinate corresponding to a bar of
-            length equal or higher than `min_bar_length` are copied. Defaults to -1 (i.e. all vines are copied).
+            length equal or higher than `min_bar_length` are copied. Defaults to -inf (i.e. all vines are copied).
+            Note that for the discrete vineyard construction, giving anything else than -inf will in most cases make
+            no sense.
         :type min_bar_length: Any numerical type coercible to the filtration value type, optional
         :return: A copy of the current vineyard.
         :rtype: list[np.ndarray] (default) or np.ndarray (if `dim` provided)
@@ -392,7 +394,7 @@ class PointCloudRipsVineyard:
         path_suffix: str = ".txt",
         first_index: int = 0,
         number_of_updates: Optional[int] = None,
-        file_type: Literal["distance_matrix", "point_cloud"] = "point_cloud",
+        file_type: Literal["distance matrix", "point cloud"] = "point cloud",
         delimiter: Optional[str] = None,
         store_point_coordinates: bool = False,
         store_cycles: bool = False,
@@ -426,13 +428,13 @@ class PointCloudRipsVineyard:
             file with number strictly greater than `(first_index + number_of_updates)` is ignored. Defaults to `None`
             (i.e., all files which can be found above `first_index`).
         :type number_of_updates: int, optional
-        :param file_type: Indicates the content of the file. Has to be either `"point_cloud"` or `"distance_matrix"`.
-            Defaults to `"point_cloud"`.
-        :type file_type: Literal["distance_matrix", "point_cloud"]
+        :param file_type: Indicates the content of the file. Has to be either `"point cloud"` or `"distance matrix"`.
+            Defaults to `"point cloud"`.
+        :type file_type: Literal["distance matrix", "point cloud"]
         :param delimiter: Optional. If the files contain point clouds and the coordinates are separated with something
             else than a blank space, the delimiter should be given here. Defaults to `None`.
         :type delimiter: str, optional
-        :param store_point_coordinates: Optional and only possible if `file_type` is `"point_cloud"`. If `True`, the
+        :param store_point_coordinates: Optional and only possible if `file_type` is `"point cloud"`. If `True`, the
             given point clouds are copied and stored inside the class. Necessary for :meth:`get_points` and
             plotting representative 1-cycles. Defaults to False.
         :type store_point_coordinates: bool, optional
@@ -482,7 +484,7 @@ class PointCloudRipsVineyard:
         data: ArrayLike,
         first_index: int = 0,
         number_of_updates: Optional[int] = None,
-        data_type: Literal["distance_matrix", "point_cloud"] = "point_cloud",
+        data_type: Literal["distance matrix", "point cloud"] = "point cloud",
         store_point_coordinates: bool = False,
         store_cycles: bool = False,
     ):
@@ -498,10 +500,10 @@ class PointCloudRipsVineyard:
             array at index strictly greater than `(first_index + number_of_updates)` in `data` is ignored. Defaults to
             `None` (i.e., all array which can be found above `first_index`).
         :type number_of_updates: int, optional
-        :param data_type: Indicates the content of the arrays. Has to be either `"point_cloud"` or `"distance_matrix"`.
-            Defaults to `"point_cloud"`.
-        :type data_type: Literal["distance_matrix", "point_cloud"]
-        :param store_point_coordinates: Optional and only possible if `data_type` is `"point_cloud"`. If `True`, the
+        :param data_type: Indicates the content of the arrays. Has to be either `"point cloud"` or `"distance matrix"`.
+            Defaults to `"point cloud"`.
+        :type data_type: Literal["distance matrix", "point cloud"]
+        :param store_point_coordinates: Optional and only possible if `data_type` is `"point cloud"`. If `True`, the
             given point clouds are copied and stored inside the class. Necessary for :meth:`get_points` and
             plotting representative 1-cycles. Defaults to False.
         :type store_point_coordinates: bool, optional
@@ -534,29 +536,29 @@ class PointCloudRipsVineyard:
         return res
 
     def _create_simplex_tree_from_file(self, path: str, delimiter: str, file_type: str):
-        if file_type == "point_cloud":
+        if file_type == "point cloud":
             points = np.loadtxt(path, delimiter=delimiter)
             if self._store_points:
                 self._points.append(points)
             return RipsComplex(points=points).create_simplex_tree(max_dimension=2)
-        elif file_type == "distance_matrix":
+        elif file_type == "distance matrix":
             matrix = read_lower_triangular_matrix_from_csv_file(path, separator=delimiter)
             return RipsComplex(distance_matrix=matrix).create_simplex_tree(max_dimension=2)
         else:
             raise ValueError(
-                "'file_type' has to be either 'point_cloud' or 'distance_matrix'."
+                "'file_type' has to be either 'point cloud' or 'distance matrix'."
             )
 
     def _create_simplex_tree_from_data(self, data: ArrayLike, data_type: str):
-        if data_type == "point_cloud":
+        if data_type == "point cloud":
             if self._store_points:
                 self._points.append(np.array(data, copy=True))
             return RipsComplex(points=data).create_simplex_tree(max_dimension=2)
-        elif data_type == "distance_matrix":
+        elif data_type == "distance matrix":
             return RipsComplex(distance_matrix=data).create_simplex_tree(max_dimension=2)
         else:
             raise ValueError(
-                "'data_type' has to be either 'point_cloud' or 'distance_matrix'."
+                "'data_type' has to be either 'point cloud' or 'distance matrix'."
             )
 
     def initialize(
@@ -564,7 +566,7 @@ class PointCloudRipsVineyard:
         data: Optional[ArrayLike] = None,
         path: Optional[str] = None,
         delimiter: Optional[str] = None,
-        data_type: Literal["distance_matrix", "point_cloud"] = "point_cloud",
+        data_type: Literal["distance matrix", "point cloud"] = "point cloud",
         number_of_updates: int = 0,
     ):
         """Initializes the vineyard with the first persistence barcode. If another vineyard was initialized before,
@@ -581,24 +583,24 @@ class PointCloudRipsVineyard:
         :param delimiter: Optional. If `path` was provided for a point cloud and the coordinates of the points are
             separated by something else than a blank space, the delimiter should be indicated here. Defaults to `None`.
         :type delimiter: str, optional
-        :param data_type: Indicates the content of the array/file. Has to be either `"point_cloud"` or
-            `"distance_matrix"`. Defaults to `"point_cloud"`.
-        :type data_type: Literal["distance_matrix", "point_cloud"]
+        :param data_type: Indicates the content of the array/file. Has to be either `"point cloud"` or
+            `"distance matrix"`. Defaults to `"point cloud"`.
+        :type data_type: Literal["distance matrix", "point cloud"]
         :param number_of_updates: Optional (for optimization purposes). Will allocate memory space for
             `number_of_updates` additional steps in the vineyard after initialization. Defaults to 0.
         :type number_of_updates: int, optional
         :raises ValueError: If both `data` and `path` are provided or none of both.
 
         .. note::
-            If `data_type` is `"distance_matrix"` and `store_point_coordinates` was set to `True` at construction, an
+            If `data_type` is `"distance matrix"` and `store_point_coordinates` was set to `True` at construction, an
             empty list will be initialized but nothing will be stored in it. So :meth:`get_points` will return an empty
             list and plotting the representative 1-cycles will raise an `IndexError`. A warning will be raised for
             this purpose.
         """
         if self._store_points:
-            if data_type == "distance_matrix":
+            if data_type == "distance matrix":
                 warnings.warn(
-                    "If `data_type` is `distance_matrix`, the point coordinates cannot be stored.",
+                    "If `data_type` is `distance matrix`, the point coordinates cannot be stored.",
                     UserWarning,
                 )
             self._points = []
@@ -626,7 +628,7 @@ class PointCloudRipsVineyard:
         data: Optional[ArrayLike] = None,
         path: Optional[str] = None,
         delimiter: Optional[str] = None,
-        data_type: Literal["distance_matrix", "point_cloud"] = "point_cloud",
+        data_type: Literal["distance matrix", "point cloud"] = "point cloud",
     ):
         """Adds a layer to the current vineyard by updating the persistence diagram such that it corresponds to the
         Rips filtration represented by the given point cloud or distance matrix.
@@ -642,20 +644,20 @@ class PointCloudRipsVineyard:
         :param delimiter: Optional. If `path` was provided for a point cloud and the coordinates of the points are
             separated by something else than a blank space, the delimiter should be indicated here. Defaults to `None`.
         :type delimiter: str, optional
-        :param data_type: Indicates the content of the array/file. Has to be either `"point_cloud"` or
-            `"distance_matrix"`. Defaults to `"point_cloud"`.
-        :type data_type: Literal["distance_matrix", "point_cloud"]
+        :param data_type: Indicates the content of the array/file. Has to be either `"point cloud"` or
+            `"distance matrix"`. Defaults to `"point cloud"`.
+        :type data_type: Literal["distance matrix", "point cloud"]
         :raises ValueError: If both `data` and `path` are provided or none of both.
 
         .. note::
-            If `data_type` is `"distance_matrix"` and `store_point_coordinates` was set to `True` at construction, an
+            If `data_type` is `"distance matrix"` and `store_point_coordinates` was set to `True` at construction, an
             empty list will be initialized but nothing will be stored in it. So :meth:`get_points` will return an empty
             list and plotting the representative 1-cycles will raise an `IndexError`. A warning will be raised for
             this purpose.
         """
-        if self._store_points and data_type == "distance_matrix":
+        if self._store_points and data_type == "distance matrix":
             warnings.warn(
-                "If `data_type` is `distance_matrix`, the point coordinates cannot be stored.",
+                "If `data_type` is `distance matrix`, the point coordinates cannot be stored.",
                 UserWarning,
             )
 
@@ -693,7 +695,7 @@ class PointCloudRipsVineyard:
         return self._vineyard.get_current_vineyard_view(dim)
 
     def get_current_vineyard(
-        self, dim: Optional[int] = None, min_bar_length: np.number = -1
+        self, dim: Optional[int] = None, min_bar_length: np.number = -np.inf
     ) -> list[np.ndarray] | np.ndarray:
         """Returns a copy of the current vineyard. If no copy is desired, see :meth:`get_current_vineyard_view`.
         The format of the returned list is `dimension x vine number x update number x (birth, death)`, e.g.,
@@ -704,7 +706,7 @@ class PointCloudRipsVineyard:
             the first axes. Defaults to `None`.
         :type dim: int, optional
         :param min_bar_length: Optional. If provided, only vines with at least one coordinate corresponding to a bar of
-            length equal or higher than `min_bar_length` are copied. Defaults to -1 (i.e. all vines are copied).
+            length equal or higher than `min_bar_length` are copied. Defaults to -inf (i.e. all vines are copied).
         :type min_bar_length: Any numerical type coercible to the filtration value type, optional
         :return: A copy of the current vineyard.
         :rtype: list[np.ndarray] (default) or np.ndarray (if `dim` provided)

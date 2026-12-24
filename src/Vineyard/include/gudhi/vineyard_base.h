@@ -51,6 +51,11 @@ struct Vineyard_matrix_options : Gudhi::persistence_matrix::Default_options<colu
   using Index = I;
 
   static const bool is_of_boundary_type = is_RU;
+  // TODO: I choose position before giving the possibility to do a "swap by swap" vineyard as it looked easier
+  // but now that the user can say "I want to swap this position", it could be better to let him say
+  // "I want to swap this cell" so that he does not have to think about the internal order. Then using
+  // "Gudhi::persistence_matrix::Column_indexation_types::IDENTIFIER" is probably the better option (just note that
+  // everything needs to be readapted then...)
   static const Gudhi::persistence_matrix::Column_indexation_types column_indexation_type =
       Gudhi::persistence_matrix::Column_indexation_types::POSITION;
   static const bool has_column_pairings = true;
