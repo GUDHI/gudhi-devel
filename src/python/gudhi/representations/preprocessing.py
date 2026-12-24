@@ -243,7 +243,7 @@ class Padding(BaseEstimator, TransformerMixin):
                     "constant",
                     constant_values=((0, 0), (0, 0)),
                 )
-                diag_pad[: diag.shape[0], 2] = np.ones(diag.shape[0])
+                diag_pad[: diag.shape[0], -1] = np.ones(diag.shape[0])
                 Xfit.append(diag_pad)
         else:
             Xfit = X
@@ -333,7 +333,7 @@ class ProminentPoints(BaseEstimator, TransformerMixin):
 
                 else:
                     if diag.shape[0] > 0:
-                        birth = diag[:, :1]
+                        birth = diag[:, 0]
                         idx_thresh = birth >= self.threshold
                         thresh_diag, thresh_birth = diag[idx_thresh], birth[idx_thresh]
                         if self.location == "upper":

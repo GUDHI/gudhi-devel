@@ -233,6 +233,22 @@ def test_preprocessing_empty_diagrams():
     assert not np.any(DiagramSelector()(empty_diag))
 
 
+def test_preprocessing_essential_diagrams():
+    # n x 1 diagrams, as returned by DiagramSelector(point_type="essential")
+    diag = np.array([[0.0, 1.0], [0.5, np.inf], [2.0, np.inf], [1.0, np.inf]])
+    ess = DiagramSelector(use=True, point_type="essential")(diag)
+    assert ess.shape == (3, 1)
+
+    upper = ProminentPoints(use=True, num_pts=2, threshold=1.0)(ess)
+    np.testing.assert_array_equal(upper, [[2.0], [1.0]])
+    lower = ProminentPoints(use=True, num_pts=1, threshold=1.0, location="lower")(ess)
+    np.testing.assert_array_equal(lower, [[1.0], [0.5]])
+
+    padded = Padding(use=True).fit_transform([ess, ess[:1]])
+    np.testing.assert_array_equal(padded[0], [[0.5, 1.0], [2.0, 1.0], [1.0, 1.0]])
+    np.testing.assert_array_equal(padded[1], [[0.5, 1.0], [0.0, 0.0], [0.0, 0.0]])
+
+
 def pow(n):
     return lambda x: np.power(x[1] - x[0], n)
 
