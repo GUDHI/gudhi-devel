@@ -61,6 +61,7 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
   using Complex_simplex_iterator = typename Base::Complex_simplex_iterator;
   using Extended_filtration_data = typename Base::Extended_filtration_data;
   using Boundary_simplex_iterator = typename Base::Boundary_simplex_iterator;
+  using Dimension_simplex_iterator = typename Base::Dimension_simplex_iterator;
   using Siblings = typename Base::Siblings;
   using Node = typename Base::Node;
   typedef bool (*blocker_func_t)(Simplex simplex, void* user_data);
@@ -319,6 +320,15 @@ class Simplex_tree_interface : public Simplex_tree<Simplex_tree_options_for_pyth
         "boundary_iterator",
         Simplex_filtration_iterator(Boundary_simplex_iterator(this, bd_sh), Boundary_simplex_iterator(this), this),
         Simplex_filtration_iterator(Boundary_simplex_iterator(this)));
+  }
+
+  auto get_simplex_by_dimension_python_iterator(int dimension)
+  {
+      return nanobind::make_iterator(
+          nanobind::type<Simplex_tree_interface>(),
+          "dimension_iterator",
+          Simplex_filtration_iterator(Dimension_simplex_iterator(this, dimension), Dimension_simplex_iterator(), this),
+          Simplex_filtration_iterator(Dimension_simplex_iterator()));
   }
 };
 
