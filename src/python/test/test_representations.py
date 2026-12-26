@@ -5,6 +5,7 @@
     Copyright (C) 2019 Inria, Copyright (C) 2022 Institute of Science and Technology Austria
 
     Modification(s):
+      - 2026/10 Cherith1222: Test PersistenceImage weight coordinates
       - 2024/08 Vincent Rouvreau: Test PersistenceLengths
       - 2022/11 Wojtek Reise: Test Kernels
       - 2022/06 Wojtek Reise: Test Landscape and Silhouette
@@ -318,6 +319,26 @@ def test_kernel_empty_diagrams():
 #    PersistenceFisherKernel(bandwidth_fisher=1., bandwidth=1., kernel_approx=RBFSampler(gamma=1./2, n_components=100000).fit(np.ones([1,2])))(empty_diag, empty_diag)
 
 
+@pytest.mark.parametrize("kernel_class", [PersistenceWeightedGaussianKernel, PersistenceScaleSpaceKernel])
+@pytest.mark.parametrize("approximate", [False, True])
+def test_gaussian_kernels_with_empty_diagrams(kernel_class, approximate):
+    from sklearn.kernel_approximation import RBFSampler
+
+    empty = np.empty((0, 2))
+    nonempty = np.array([[0.0, 1.0]])
+    kernel_approx = RBFSampler(n_components=16, random_state=0).fit(nonempty) if approximate else None
+    kernel = kernel_class(kernel_approx=kernel_approx)
+
+    nonempty_value = kernel(nonempty, nonempty)
+    assert nonempty_value > 0.0
+    assert kernel(empty, empty) == 0.0
+    assert kernel(empty, nonempty) == 0.0
+    assert kernel(nonempty, empty) == 0.0
+
+    matrix = kernel.fit([nonempty, empty, nonempty]).transform([empty, nonempty])
+    np.testing.assert_allclose(matrix, [[0.0, 0.0, 0.0], [nonempty_value, 0.0, nonempty_value]])
+
+
 def test_silhouette_permutation_invariance():
     dgm = _n_diags(1)[0]
     dgm_permuted = dgm[np.random.permutation(dgm.shape[0]).astype(int)]
@@ -489,3 +510,22 @@ def test_base_estimator():
         PersistenceLengths,
         ]:
         estimator().get_params()
+
+
+def test_persistence_image_weight_receives_birth_persistence():
+    diagram = np.array([[1.0, 4.0]])
+    seen = []
+
+    def weight(point):
+        seen.append(np.array(point, dtype=float, copy=True))
+        return 1.0
+
+    PersistenceImage(
+        bandwidth=1.0,
+        weight=weight,
+        resolution=[2, 2],
+        im_range=[0.0, 2.0, 0.0, 4.0],
+    ).fit_transform([diagram])
+
+    assert len(seen) == 1
+    np.testing.assert_allclose(seen[0], [1.0, 3.0])

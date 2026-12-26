@@ -299,7 +299,7 @@ computed with these values.
     Note that this code creates an extra vertex internally, so you should make sure that the simplex tree does not
     contain a vertex with the largest possible value (i.e., 4294967295).
 
-This `notebook <https://github.com/GUDHI/TDA-tutorial/blob/master/Tuto-GUDHI-extended-persistence.ipynb>`_
+This `notebook <https://github.com/GUDHI/TDA-tutorial/blob/master/tutorials/Tuto-GUDHI-extended-persistence.ipynb>`_
 explains how to compute an extension of persistence called extended persistence.
            )doc")
       .def("_collapse_edges",
@@ -359,7 +359,15 @@ If you do not need the filtration values, the boundary can also be obtained as
 :returns:  The (simplices of the) boundary of a simplex
 :rtype:  Iterator over tuples(simplex, filtration)
           )doc")
-      .def("expansion_with_blocker",
+      .def("get_simplices_by_dimension", &gsti::get_simplex_by_dimension_python_iterator, nb::arg("dimension"), R"doc(
+This function returns an iterator over the simplices of a given dimension.
+
+:param dimension: The dimension value.
+:type dimension: int
+:returns:  The simplices with a given dimension.
+:rtype:  Iterator over tuples(simplex, filtration)
+          )doc")
+      .def("expansion_with_blockers",
            &gsti::expansion_with_blockers_callback,
            nb::arg("max_dim"),
            nb::arg("blocker_func"),
