@@ -614,7 +614,7 @@ class Id_to_index_overlay
   void swap_rows(Index rowIndex1, Index rowIndex2);
   /**
    * @brief Only available if @ref PersistenceMatrixOptions::has_vine_update is true.
-   * Does the same than @ref vine_swap, but assumes that the swap is non trivial and
+   * Does the same as @ref vine_swap, but assumes that the swap is non trivial and
    * therefore skips a part of the case study.
    *
    * @param cellID1 @ref IDIdx index of the first cell.

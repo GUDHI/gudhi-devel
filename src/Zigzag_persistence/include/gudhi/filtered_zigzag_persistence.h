@@ -212,7 +212,7 @@ class Filtered_zigzag_persistence_with_storage
    * in the current complex (note that it will not contain cells of dimension > ignoreCyclesAboveDim if the latter was
    * non negative at construction of the class). Otherwise, just increases the operation count by one.
    *
-   * @param cellID ID representing the cell to remove. Should be the same than the one used to insert it.
+   * @param cellID ID representing the cell to remove. Should be the same as the one used to insert it.
    * @param filtrationValue Filtration value associated to the removal.
    * Assumed to be always larger or equal to previously used filtration values or always smaller or equal than previous
    * values, ie. the changes are monotonous.
@@ -524,7 +524,7 @@ class Filtered_zigzag_persistence {
   /**
    * @brief Updates the zigzag persistence diagram after the removal of the given cell.
    *preallocationSize
-   * @param cellID ID representing the cell to remove. Should be the same than the one used to insert it.
+   * @param cellID ID representing the cell to remove. Should be the same as the one used to insert it.
    * @param filtrationValue Filtration value associated to the removal.
    * Assumed to be always larger or equal to previously used filtration values or always smaller or equal than previous
    * values, ie. the changes are monotonous.
