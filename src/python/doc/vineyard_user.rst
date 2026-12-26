@@ -39,7 +39,6 @@ This will result in the following diagram:
 .. plot::
     :context: reset
 
-    import numpy as np
     from gudhi import SimplexTree, plot_persistence_diagram
     
     st = SimplexTree()
@@ -206,6 +205,7 @@ The same complex, but the filtration is modified one swap at a time.
 
 .. code-block:: python
 
+    import numpy as np
     from gudhi.vineyard import Vineyard
 
     boundaries = [[], [], [], [], [0, 3], [0, 2], [1, 2], [2, 3], [0, 1], [5, 6, 8], [4, 5, 7]]
@@ -244,11 +244,16 @@ The two 1-dimensional vines are printed, each with one (birth cell, death cell) 
 
 .. code-block:: none
 
-    [(7, 10), (5, 10), (7, 10)]
-    [(8, 9), (8, 9), (8, 9)]
+    [[[ 7. 10.]
+      [ 5. 10.]
+      [ 7. 10.]]
+
+     [[ 8.  9.]
+      [ 8.  9.]
+      [ 8.  9.]]]
 
 Note that if you apply `f1`, `f2` and `f3` from the previous example to the right layers of those vines, we retrieve
-the same result than in the previous example.
+the same result as in the previous example.
 
 Simple example with rips filtration from file
 ---------------------------------------------

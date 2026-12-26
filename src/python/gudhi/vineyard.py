@@ -134,8 +134,8 @@ class Vineyard(t.Vineyard_interface):
         :type filtered_cpx: :class:`~gudhi.SimplexTree` or :class:`~gudhi.CubicalComplex` or
             :class:`~gudhi.PeriodicCubicalComplex` or `None`
         :param boundaries: List of the cell boundaries (does not have to be simplicial) of the initializing filtration.
-            Alternative to providing `filtered_cpx`, so both should not be provide at the same time. If `boundaries` is
-            provided, `dimensions` and `filtration_values` also have to be provided (such that the indices aligns).
+            Alternative to providing `filtered_cpx`, so both should not be provided at the same time. If `boundaries` is
+            provided, `dimensions` and `filtration_values` also have to be provided (such that the indices align).
             The cells in the boundaries have to be indexed by their own position in the list.
             E.g., `[[], [], [], [0, 1], [0, 2], [1, 2], [3, 4, 5]]`, represents the filtration containing a triangle
             and all its faces. Defaults to `None`.
@@ -253,6 +253,8 @@ class Vineyard(t.Vineyard_interface):
             :meth:`initialize`, provide the argument `filtered_cpx` instead. Defaults to `None`.
         :type filtration_values: ArrayLike or `None`
         :raises ValueError: If both `filtered_cpx` and `filtration_values` are provided or none of both.
+        :raises RuntimeError: If the vineyard was initialized with :meth:`discrete_initialize`. Use
+            :meth:`discrete_update` instead. Also if an update is called before any initialization.
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
         """
@@ -276,10 +278,10 @@ class Vineyard(t.Vineyard_interface):
         i: int,
         store: bool = False,
     ) -> list[np.ndarray]:
-        """Adds a layer to the current vineyard by updating the persistence diagram after the swap of cell at position
-        `i` in the filtration with the cell at position `i + 1`. The filtration order to consider for the positions
-        is the one first ordered by dimension, then by the comparison callable given at the call of
-        :meth:`discrete_initialize`. The new filtration after the swap has to be a valid filtration.
+        """Adds (but only stores if `store` is true) a layer to the current vineyard by updating the persistence diagram
+        after the swap of cell at position`i` in the filtration with the cell at position `i + 1`. The filtration order
+        to consider for the positions is the one first ordered by dimension, then by the comparison callable given at
+        the call of :meth:`discrete_initialize`. The new filtration after the swap has to be a valid filtration.
 
         :param i: Index in the filtration ordered by dimension of the cell to swap with the cell at the next position.
         :type i: int
@@ -287,6 +289,8 @@ class Vineyard(t.Vineyard_interface):
             Default value: `False`.
         :type store: bool
         :raises IndexError: If `i` is negative or higher or equal to the filtration size minus one.
+        :raises RuntimeError: If the vineyard was initialized with :meth:`initialize`. Use :meth:`update` instead.
+            Also if an update is called before any initialization.
         :return: Current state of the vineyard. See :meth:`get_current_vineyard_view`.
         :rtype: list[read-only np.ndarray]
         """
@@ -308,7 +312,9 @@ class Vineyard(t.Vineyard_interface):
         :rtype: list[read-only np.ndarray] (default) or read-only np.ndarray (if `dim` provided)
 
         .. note::
-            As the returned vines are only views, they will get destroyed/invalidated if this class gets destroyed.
+            As the returned vines are only views, they will get destroyed/invalidated if this class gets destroyed
+            or the underlying array is reallocated (that is, after several updates (specifying to right
+            `number_of_updates` avoid this), or after a re-initialization).
         """
         # "view" because everything is read only and should not trigger a copy
         vineyard = super()._get_current_vineyard_view()
@@ -424,7 +430,7 @@ class PointCloudRipsVineyard:
         :param first_index: Optional. Number of the file to start with, i.e. all files with number strictly lower than
             `first_index` are ignored. Defaults to 0.
         :type first_index: int, optional
-        :param number_of_updates: Optional. Number of files to be token into account after `first_index`. That is, any
+        :param number_of_updates: Optional. Number of files to be taken into account after `first_index`. That is, any
             file with number strictly greater than `(first_index + number_of_updates)` is ignored. Defaults to `None`
             (i.e., all files which can be found above `first_index`).
         :type number_of_updates: int, optional
@@ -690,7 +696,9 @@ class PointCloudRipsVineyard:
         :rtype: list[read-only np.ndarray] (default) or read-only np.ndarray (if `dim` provided)
 
         .. note::
-            As the returned vines are only views, they will get destroyed/invalidated if this class gets destroyed.
+            As the returned vines are only views, they will get destroyed/invalidated if this class gets destroyed
+            or the underlying array is reallocated (that is, after several updates (specifying to right
+            `number_of_updates` avoid this), or after a re-initialization).
         """
         return self._vineyard.get_current_vineyard_view(dim)
 

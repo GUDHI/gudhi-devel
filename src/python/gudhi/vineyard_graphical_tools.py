@@ -216,13 +216,15 @@ def _set_legend(ax, handles, labels, handler_map, loc):
     )
 
 
+# TODO: add the possibility to pass an array instead of Vineyard or at least a filtration value map to also plot
+# the "discrete" version of Vineyard
 def plot_vineyards(
     vineyard: Vineyard | PointCloudRipsVineyard,
     ax_finite=None,
     ax_infinite=None,
     dim: Optional[int] = None,
     max_dim: Optional[int] = None,
-    min_bar_length: np.number = -1,
+    min_bar_length: np.number = -np.inf,
     noise_option: Literal[
         "none", "gray_diagonal", "gray_band", "erase_diagonal", "erase_band"
     ] = "gray_diagonal",
@@ -234,7 +236,7 @@ def plot_vineyards(
     """Plots the given vineyard, except for completely trivial vines (vines where all coordinates are on
     the diagonal). The vines at infinity are plotted in a different diagram than the others for better visibility.
 
-    :param vineyard: Vineyard class to plot.
+    :param vineyard: Vineyard class which was initialized with filtration values.
     :type vineyard: :class:`~gudhi.vineyard.Vineyard` or :class:`~gudhi.vineyard.PointCloudRipsVineyard`
     :param ax_finite: Optional. Matplotlib 3D-axis to plot finite vines into. If not provided, a new one is created
         if and only if `ax_infinite` is also not provided. Otherwise, finite vines are not plotted. Defaults to `None`.
@@ -250,7 +252,7 @@ def plot_vineyards(
         was already provided, `max_dim` is ignored. Defaults to `None`.
     :type max_dim: int, optional
     :param min_bar_length: Optional. If provided, only vines with at least one coordinate corresponding to a bar of
-        length equal or higher than `min_bar_length` are plotted. Defaults to -1 (i.e., all vines except trivial
+        length equal or higher than `min_bar_length` are plotted. Defaults to -np.inf (i.e., all vines except trivial
         ones are plotted). Note that trivial vines are never plotted even if `min_bar_length` is set to 0.
     :type min_bar_length: Any numerical type coercible to the filtration value type, optional
     :param noise_option: Value describing how "noisy" parts of a vine should be treated. There are 5 options for
@@ -267,13 +269,13 @@ def plot_vineyards(
         Defaults to "gray_diagonal".
     :type noise_option: Literal["none", "gray_diagonal", "gray_band", "erase_diagonal", "erase_band"]
     :param square_scaling: If `True`, the min and max values of the birth (x) and death (y) axis of the plot
-        are equalized. Defaults to `True`. In any case, the scale ration of both axis will be equal.
+        are equalized. Defaults to `True`. In any case, the scale ratio of both axes will be equal.
     :type square_scaling: bool, optional
     :param cmap: Optional. Numpy array of RGBA colors (ndim == 2) or numpy array of numpy arrays of RGBA colors
         (ndim == 3) compatible with Matplotlib to color the vines. If an array of array is provided, a different array
         is used for each different dimension.
-        If there are less colors than vines or ranges of colors than dimensions, a same color/range of colors will be
-        used several times.
+        If there are fewer colors than vines or ranges of colors than dimensions, the same color/range of colors will
+        be used several times.
         They can for example be constructed from a `matplotlib.colors.Colormap \
         <https://matplotlib.org/stable/api/_as_gen/matplotlib.colors.Colormap.html#matplotlib.colors.Colormap>`_.
         Defaults to None.
@@ -400,8 +402,10 @@ def _plot_cycle(axes, cycle, points, cpx, c, ls, lw):
             )
 
 
+# TODO: generalize for Vineyard or store_point_coordinates at false (by giving the possibility to give the points via
+# an argument here instead)
 def plot_1D_representative_cycles(
-    vineyard: Vineyard | PointCloudRipsVineyard,
+    vineyard: PointCloudRipsVineyard,
     step: int,
     ax=None,
     index: Optional[int] = None,

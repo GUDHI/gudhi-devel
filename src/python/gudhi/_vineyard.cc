@@ -68,8 +68,8 @@ class Vineyard_interface {
       throw std::invalid_argument("Boundary, dimension and filtration value container should have the same size.");
 
     std::vector<Range<I>> boundaries(boundaryMatrix.size());
-    // views are faster than the direct `nb::ndarray`s, but their get destructed together with the array,
-    // so everything needs to be store the time the initializing finishs. Normally, they should be no copy,
+    // views are faster than the direct `nb::ndarray`s, but they get destructed together with the array,
+    // so everything needs to be stored until initialization finishes. Normally, they should be no copies,
     // if boundaries are of the right type, so it should be negligible enough compared to all the rest
     std::vector<nb::ndarray<const I, nb::ndim<1>>> numpy_b(boundaryMatrix.size());
 
@@ -94,8 +94,8 @@ class Vineyard_interface {
       throw std::invalid_argument("Boundary and dimension container should have the same size.");
 
     std::vector<Range<I>> boundaries(boundaryMatrix.size());
-    // views are faster than the direct `nb::ndarray`s, but their get destructed together with the array,
-    // so everything needs to be store the time the initializing finishs. Normally, they should be no copy,
+    // views are faster than the direct `nb::ndarray`s, but they get destructed together with the array,
+    // so everything needs to be stored until initialization finishes. Normally, they should be no copies,
     // so it should be negligible enough compared to all the rest
     std::vector<nb::ndarray<const I, nb::ndim<1>>> numpy_b(boundaryMatrix.size());
 
@@ -139,6 +139,8 @@ class Vineyard_interface {
 
   template <typename F>
   void update(nb::ndarray<const F, nb::ndim<1>> filtrationValues) {
+    if (vineyard_.get_filtration_size() == 0)
+      throw std::logic_error("The vineyard has to be initialized before any update.");
     if (discrete_)
       throw std::logic_error(
           "Update with filtration values is only possible when the vineyard was initialized with filtration values.");
@@ -149,6 +151,8 @@ class Vineyard_interface {
   }
 
   void update_from_swap(int i, bool store) {
+    if (vineyard_.get_filtration_size() == 0)
+      throw std::logic_error("The vineyard has to be initialized before any update.");
     if (!discrete_)
       throw std::logic_error(
           "Update without filtration values is only possible when the vineyard was initialized without filtration "
@@ -163,6 +167,8 @@ class Vineyard_interface {
 
   template <class FilteredComplex>
   void update_from_complex(FilteredComplex& complex) {
+    if (vineyard_.get_filtration_size() == 0)
+      throw std::logic_error("The vineyard has to be initialized before any update.");
     if (discrete_)
       throw std::logic_error(
           "Update with filtration values is only possible when the vineyard was initialized with filtration values.");
@@ -260,9 +266,9 @@ NB_MODULE(_vineyard_ext, m) {
       .def("_get_current_vineyard_view", &gvyi::get_current_vineyard_view)
       .def("get_current_order", &gvyi::get_current_order, R"doc(
 Read-only 1D numpy array containing the current order of the cells in the stored filtration.
-`get_current_order()[i]` will return the index in the initializing matrix of the \f$ i^{th} \f$ cell in the discretized
+`get_current_order()[i]` will return the index in the initializing matrix of the `i`th cell in the discretized
 filtration. Just note that the cells are first ordered by dimension and then by filtration value for technical reasons
-(this does not impact the barcode), so what is meant by "discretized filtration" does correspond to the latter order,
+(this does not impact the barcode), so what is meant by "discretized filtration" corresponds to the latter order,
 not the "real" filtration order.
 
 :rtype:  np.ndarray
@@ -270,7 +276,9 @@ not the "real" filtration order.
       .def("get_latest_representative_cycles", &gvyi::get_latest_representative_cycles, R"doc(
 The output is a dictionary of the form :code:`{(dim, idx) : cycle}`, such that:
 
-  - :meth:`get_current_vineyard_view`{(dim=dim)|[dim]}[idx][-1] is the bar corresponding to `cycle`
+  - `vines[idx][-1]` is the bar corresponding to `cycle`, where `vines` is
+    :meth:`get_current_vineyard_view(dim=dim) <gudhi.vineyard.Vineyard.get_current_vineyard_view>`
+    (or equivalently ``get_current_vineyard_view()[dim]``)
   - the cells contained in `cycle` are represented by their index in the original boundary container.
 
 :rtype:  dict[tuple[np.number, np.number], np.ndarray]
